@@ -1,5 +1,6 @@
 // A small line chart for a KPI card: the shape of the number over the selected dates, no axes.
 // The line, a soft area under it and a dot on the last point; hover a point for its value.
+// The SVG stretches to the card's width, so the dot is an HTML circle laid over it (it stays round).
 import { useState } from "react";
 
 export interface SparkPoint {
@@ -41,8 +42,8 @@ export function Sparkline({ points, color, format, label }: { points: SparkPoint
       >
         <path d={area} fill={color} opacity="0.12" />
         <path d={line} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        <circle cx={x(shown)} cy={y(p.value)} r="2.6" fill={color} />
       </svg>
+      <i className="kpi-spark-dot" style={{ left: `${(x(shown) / W) * 100}%`, top: `${(y(p.value) / H) * 100}%`, background: color }} />
       <span className="kpi-spark-tip">
         {when} · {format(p.value)}
       </span>

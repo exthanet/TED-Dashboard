@@ -1455,3 +1455,13 @@ html[data-theme="light"] .date-filter .quick-range {
   color: #1e2a42;
   margin-bottom: 2px;
 }
+.kpi-spark-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #0000001a;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
