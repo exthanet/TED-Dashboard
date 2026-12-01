@@ -5,7 +5,7 @@
 // admin's typed number marked "รอตรวจสอบ". One table row per group; open a row for its accounts,
 // click an account for a popup with its daily followers and a link; download the board as CSV.
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Activity, ChartLine, ChevronDown, Clapperboard, Download, ExternalLink, Eye, Heart, MessageCircle, Pencil, PlugZap, Settings, Share2, TriangleAlert, Users, X } from "lucide-react";
+import { Activity, CalendarDays, ChartLine, ChevronDown, Clapperboard, Download, ExternalLink, Eye, Heart, MessageCircle, Pencil, PlugZap, Settings, Share2, TriangleAlert, Users, X } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { RecordRow } from "@/lib/dashboard/types";
 import {
@@ -99,8 +99,8 @@ interface Group {
 }
 
 /** Groups by platform or by show, the larger first; inside a group the larger account first. */
-export function groupAccounts(accounts: SocialAccount[], stats: Record<string, AccountStat>, view: View): Group[] {
-  const value = (a: SocialAccount) => currentFollowers(a, stats[a.id])?.value || 0;
+export function groupAccounts(accounts: SocialAccount[], stats: Record<string, AccountStat>, view: View, valueOf?: (a: SocialAccount) => number | null): Group[] {
+  const value = (a: SocialAccount) => (valueOf ? valueOf(a) : currentFollowers(a, stats[a.id])?.value) || 0;
   const map = new Map<string, Group>();
   for (const a of accounts) {
     const key = view === "platform" ? a.platform : groupOf(a);
@@ -114,6 +114,35 @@ export function groupAccounts(accounts: SocialAccount[], stats: Record<string, A
   for (const g of groups) g.accounts.sort((x, y) => value(y) - value(x));
   // Platforms keep their usual order when equal; shows go by size.
   return groups.sort((x, y) => y.total - x.total || SOCIAL_PLATFORMS.indexOf(x.key as SocialPlatform) - SOCIAL_PLATFORMS.indexOf(y.key as SocialPlatform));
+}
+
+const shiftDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const monthEnd = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);
+/** "1 ธ.ค. 68": the filter's days, with the year since a range can cross one. */
+const dayFull = (d: string) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" }) : "");
+const monthTh = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("th-TH", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/**
+ * The board's date filter. "month" = this month so far, "year" = the latest 12 months (the default,
+ * as before), "m:YYYY-MM" / "y:YYYY" = a whole month / year (up to the latest day), "custom" = two days.
+ */
+export function followersRange(key: string, anchor: string, customFrom: string, customTo: string): { from: string; to: string } {
+  if (key === "month") return { from: `${anchor.slice(0, 7)}-01`, to: anchor };
+  if (key.startsWith("m:")) {
+    const ym = key.slice(2);
+    const end = monthEnd(ym);
+    return { from: `${ym}-01`, to: end < anchor ? end : anchor };
+  }
+  if (key.startsWith("y:")) {
+    const y = key.slice(2);
+    return { from: `${y}-01-01`, to: `${y}-12-31` < anchor ? `${y}-12-31` : anchor };
+  }
+  if (key === "custom") {
+    const a = customFrom || shiftDay(anchor, -27);
+    const b = customTo || anchor;
+    return a <= b ? { from: a, to: b } : { from: b, to: a };
+  }
+  return { from: shiftDay(anchor, -364), to: anchor };
 }
 
 export function FollowersSection({ rows, isAdmin, openSettings }: { rows: RecordRow[]; isAdmin: boolean; openSettings?: () => void }) {
@@ -156,7 +185,6 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
   }, []);
 
   const shown = useMemo(() => (accounts || []).filter((a) => a.enabled), [accounts]);
-  const groups = useMemo(() => groupAccounts(shown, stats, view), [shown, stats, view]);
   const total = useMemo(() => boardTotal(shown, stats), [shown, stats]);
   const pending = useMemo(() => shown.filter((a) => a.source === "manual"), [shown]);
   const pendingTotal = useMemo(() => boardTotal(pending, stats), [pending, stats]);
@@ -180,17 +208,47 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
   }, [rows]);
 
   const lastPostDay = useMemo(() => rows.filter((r) => r.platform !== "TV").map((r) => r.date).sort().pop() || "", [rows]);
-  // The cards show the last 12 months (the popup compares calendar years).
-  const posts12 = useMemo(() => {
-    const from = lastPostDay ? new Date(Date.parse(`${lastPostDay}T00:00:00Z`) - 364 * 86400000).toISOString().slice(0, 10) : "";
-    return new Map(shown.map((a) => [a.id, lastPostDay ? accountPosts(a, rows, from, lastPostDay) : null]));
-  }, [rows, shown, lastPostDay]);
-  // Posts of the same 12 months no account on the board covers: one more row, so the rows add up to the views card.
-  const unlinked = useMemo(() => {
-    if (!lastPostDay) return null;
-    const from = new Date(Date.parse(`${lastPostDay}T00:00:00Z`) - 364 * 86400000).toISOString().slice(0, 10);
-    return unlinkedPosts(shown, rows, from, lastPostDay);
-  }, [rows, shown, lastPostDay]);
+  // วันเดือนปี: the board (cards and table) follows it; Media Kit below keeps its fixed 12 months / 90 days.
+  const anchor = lastPostDay || new Date().toISOString().slice(0, 10);
+  const [rangeKey, setRangeKey] = useState("year");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const range = useMemo(() => followersRange(rangeKey, anchor, customFrom, customTo), [rangeKey, anchor, customFrom, customTo]);
+  // Months and years that have posts, newest first, for the picker.
+  const periods = useMemo(() => {
+    const months = [...new Set(rows.filter((r) => r.platform !== "TV" && r.date).map((r) => r.date.slice(0, 7)))].sort().reverse();
+    return { months, years: [...new Set(months.map((m) => m.slice(0, 4)))] };
+  }, [rows]);
+  const viewsRange = useMemo(
+    () => rows.filter((r) => r.platform !== "TV" && r.date >= range.from && r.date <= range.to).reduce((a, r) => a + (r.views || 0), 0),
+    [rows, range],
+  );
+  const postsRange = useMemo(() => new Map(shown.map((a) => [a.id, lastPostDay ? accountPosts(a, rows, range.from, range.to) : null])), [rows, shown, lastPostDay, range]);
+  // Posts of the same days no account on the board covers: one more row, so the rows add up to the views card.
+  const unlinked = useMemo(() => (lastPostDay ? unlinkedPosts(shown, rows, range.from, range.to) : null), [rows, shown, lastPostDay, range]);
+  // Followers on the range's last day (the latest number when the range reaches it; typed numbers as typed).
+  const followersAt = (a: SocialAccount): number | null => {
+    const st = stats[a.id];
+    // A typed number counts from the day it was typed, not for earlier ranges.
+    if (a.source === "manual") return a.manualDate && a.manualDate <= range.to ? (currentFollowers(a, st)?.value ?? null) : null;
+    if (st?.latest && range.to >= st.latest.date) return st.latest.value;
+    return followersOn(st, range.to);
+  };
+  // Change over the range: last day minus the day before it starts; null without history that far back.
+  const change = (a: SocialAccount): number | null => {
+    if (a.source === "manual") return null;
+    const end = followersAt(a);
+    const start = followersOn(stats[a.id], shiftDay(range.from, -1));
+    return end === null || start === null ? null : end - start;
+  };
+  const historyFrom = (a: SocialAccount) => Object.keys(stats[a.id]?.series || {}).sort()[0] || "";
+  const rangeTotal = shown.reduce((sum, a) => sum + (followersAt(a) || 0), 0);
+  const rangeKnown = shown.filter((a) => followersAt(a) !== null).length;
+  const rangeChanges = shown.map(change).filter((v): v is number => v !== null);
+  const rangeChange = rangeChanges.length ? rangeChanges.reduce((a, v) => a + v, 0) : null;
+  const rangeText = `${dayFull(range.from)} – ${dayFull(range.to)}`;
+
+  const groups = useMemo(() => groupAccounts(shown, stats, view, followersAt), [shown, stats, view, range]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const growth = (a: SocialAccount) => {
     const now = currentFollowers(a, stats[a.id]);
@@ -231,7 +289,7 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
               <Settings size={14} /> ตั้งค่าบัญชี
             </button>
           )}
-          <button className="tv-add" onClick={() => downloadCsv(groups, view, stats, growth, posts12)} disabled={!shown.length}>
+          <button className="tv-add" onClick={() => downloadCsv(groups, view, stats, { followersAt, change, posts: postsRange, from: range.from, to: range.to })} disabled={!shown.length}>
             <Download size={14} /> ดาวน์โหลด CSV
           </button>
         </div>
@@ -245,13 +303,57 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
 
       {shown.length > 0 && (
         <div className="followers-board">
+          <div className="followers-range" role="group" aria-label="วันเดือนปี">
+            <span className="followers-range-label">
+              <CalendarDays size={15} aria-hidden="true" /> วันเดือนปี
+            </span>
+            <button type="button" className={rangeKey === "month" ? "on" : ""} onClick={() => setRangeKey("month")}>
+              เดือนนี้
+            </button>
+            <button type="button" className={rangeKey === "year" ? "on" : ""} onClick={() => setRangeKey("year")}>
+              ปีล่าสุด
+            </button>
+            <select
+              className={rangeKey.startsWith("m:") || rangeKey.startsWith("y:") ? "on" : ""}
+              value={rangeKey.startsWith("m:") || rangeKey.startsWith("y:") ? rangeKey : ""}
+              onChange={(e) => e.target.value && setRangeKey(e.target.value)}
+              aria-label="เลือกเดือนหรือปี"
+            >
+              <option value="">เลือกเดือน / ปี</option>
+              <optgroup label="ทั้งปี">
+                {periods.years.map((y) => (
+                  <option key={y} value={`y:${y}`}>
+                    ปี {Number(y) + 543}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="รายเดือน">
+                {periods.months.map((m) => (
+                  <option key={m} value={`m:${m}`}>
+                    {monthTh(m)}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+            <button type="button" className={rangeKey === "custom" ? "on" : ""} onClick={() => setRangeKey("custom")}>
+              กำหนดเอง
+            </button>
+            {rangeKey === "custom" && (
+              <span className="followers-range-days">
+                <input type="date" value={customFrom || range.from} max={anchor} onChange={(e) => setCustomFrom(e.target.value)} aria-label="ตั้งแต่วันที่" />
+                <b>–</b>
+                <input type="date" value={customTo || range.to} max={anchor} onChange={(e) => setCustomTo(e.target.value)} aria-label="ถึงวันที่" />
+              </span>
+            )}
+            <span className="followers-range-text">{rangeText}</span>
+          </div>
           <div className="followers-kpis">
             <div className="followers-kpi">
               <span className="followers-kpi-label">
                 <Users size={16} aria-hidden="true" /> ผู้ติดตามรวม
               </span>
               <span className="followers-kpi-row">
-                <strong>{shortCount(total)}</strong>
+                <strong>{shortCount(rangeTotal)}</strong>
                 {pending.length > 0 && (
                   <span className="followers-kpi-pill" title={`รวมตัวเลข${PENDING} ${full(pendingTotal)} คน`}>
                     {PENDING} {pending.length} บัญชี
@@ -259,7 +361,14 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
                 )}
               </span>
               <small>
-                {full(total)} · {shown.length} บัญชี{updated ? ` · ข้อมูลถึง ${dayTh(updated)}` : ""}
+                {full(rangeTotal)} · {rangeKnown < shown.length ? `มีข้อมูล ${rangeKnown} จาก ${shown.length} บัญชี` : `${shown.length} บัญชี`} · ณ {dayFull(range.to < updated || !updated ? range.to : updated)}
+                {rangeChange !== null && (
+                  <span className={rangeChange >= 0 ? "up" : "down"}>
+                    {" "}
+                    · {rangeChange >= 0 ? "+" : ""}
+                    {full(rangeChange)} ในช่วงนี้
+                  </span>
+                )}
               </small>
             </div>
             <div className="followers-kpi">
@@ -267,9 +376,9 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
                 <Eye size={16} aria-hidden="true" /> วิวออนไลน์
               </span>
               <span className="followers-kpi-row">
-                <strong>{shortCount(views12)}</strong>
+                <strong>{shortCount(viewsRange)}</strong>
               </span>
-              <small>วิวของโพสต์ 12 เดือนล่าสุดในระบบ</small>
+              <small>วิวของโพสต์ที่ลงในช่วง {rangeText}</small>
             </div>
           </div>
 
@@ -289,18 +398,18 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
                 <tr>
                   <th>{view === "group" ? "รายการ / บัญชี" : "แพลตฟอร์ม / บัญชี"}</th>
                   <th className="num">บัญชี</th>
-                  <th className="num">ผู้ติดตาม</th>
-                  <th className="num" title="ผู้ติดตามที่เพิ่มหรือลดใน 30 วัน (ไม่นับบัญชีที่กรอกเอง)">30 วัน</th>
-                  <th className="num" title="โพสต์ใน 12 เดือนล่าสุด">โพสต์</th>
-                  <th className="num" title="วิวของโพสต์ใน 12 เดือนล่าสุด">วิว</th>
+                  <th className="num" title={`ผู้ติดตาม ณ ${dayFull(range.to)}`}>ผู้ติดตาม</th>
+                  <th className="num" title="ผู้ติดตามวันสุดท้ายของช่วง ลบ วันก่อนเริ่มช่วง (ไม่นับบัญชีที่กรอกเอง)">เปลี่ยนแปลง</th>
+                  <th className="num" title={`โพสต์ที่ลงในช่วง ${rangeText}`}>โพสต์</th>
+                  <th className="num" title={`วิวของโพสต์ที่ลงในช่วง ${rangeText}`}>วิว</th>
                   <th className="num" title="(ไลก์ + คอมเมนต์ + แชร์) ÷ วิว">ER</th>
                 </tr>
               </thead>
               <tbody>
                 {groups.map((g) => {
                   const isOpen = open.has(`${view}:${g.key}`);
-                  const sum = sumPosts(g.accounts.map((a) => posts12.get(a.id) ?? null));
-                  const grs = g.accounts.map(growth).filter((v): v is number => v !== null);
+                  const sum = sumPosts(g.accounts.map((a) => postsRange.get(a.id) ?? null));
+                  const grs = g.accounts.map(change).filter((v): v is number => v !== null);
                   const gGrowth = grs.length ? grs.reduce((a, v) => a + v, 0) : null;
                   return (
                     <Fragment key={g.key}>
@@ -335,10 +444,11 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
                       </tr>
                       {isOpen &&
                         g.accounts.map((a) => {
-                          const now = currentFollowers(a, stats[a.id]);
-                          const gr = growth(a);
+                          const now = followersAt(a);
+                          const gr = change(a);
                           const problem = a.source !== "manual" && stats[a.id]?.error;
-                          const p = posts12.get(a.id) ?? null;
+                          const p = postsRange.get(a.id) ?? null;
+                          const since = historyFrom(a);
                           const src = sourceOf(a, stats[a.id]);
                           return (
                             <tr
@@ -360,9 +470,9 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
                                 )}
                               </td>
                               <td className="num" />
-                              <td className="num">{now ? full(now.value) : "–"}</td>
+                              <td className="num">{now !== null ? full(now) : "–"}</td>
                               <td className={`num ${a.source === "manual" || gr === null ? "muted" : gr >= 0 ? "up" : "down"}`}>
-                                {a.source === "manual" ? `กรอก ${dayTh(a.manualDate || "")}` : gr !== null ? `${gr >= 0 ? "+" : ""}${full(gr)}` : problem ? "ดึงไม่ได้" : "–"}
+                                {a.source === "manual" ? `กรอก ${dayTh(a.manualDate || "")}` : gr !== null ? `${gr >= 0 ? "+" : ""}${full(gr)}` : problem ? "ดึงไม่ได้" : since && since >= range.from ? `เริ่มเก็บ ${dayFull(since)}` : "–"}
                               </td>
                               <td className={`num ${p ? "" : "muted"}`}>{p ? full(p.posts) : "–"}</td>
                               <td className={`num ${p ? "" : "muted"}`}>{p ? shortCount(p.views) : "–"}</td>
@@ -430,7 +540,7 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
                 </div>
               )}
               {(() => {
-                const p = posts12.get(pickedAccount.id);
+                const p = postsRange.get(pickedAccount.id);
                 return p ? (
                   <div>
                     โพสต์ 12 เดือน
@@ -476,7 +586,7 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
               </p>
             )}
             <h3 className="followers-popup-title">เทียบรายปี</h3>
-            <YearTable years={pickedYears} hasPosts={posts12.get(pickedAccount.id) !== null} />
+            <YearTable years={pickedYears} hasPosts={postsRange.get(pickedAccount.id) !== null} />
             <div className="tv-actions">
               {accountUrl(pickedAccount) ? (
                 <a className="followers-link" href={accountUrl(pickedAccount)} target="_blank" rel="noopener noreferrer">
@@ -577,18 +687,24 @@ function YearTable({ years, hasPosts }: { years: YearRow[]; hasPosts: boolean })
 }
 
 /** The board as CSV (Excel opens it with Thai intact), grouped as on screen. */
-function downloadCsv(groups: Group[], view: View, stats: Record<string, AccountStat>, growth: (a: SocialAccount) => number | null, posts12: Map<string, PostTotals | null>) {
-  const head = ["กลุ่ม", "รายการ", "แพลตฟอร์ม", "บัญชี", "ผู้ติดตาม", "ข้อมูลวันที่", "เพิ่มขึ้น 30 วัน", "ที่มา", "ตัวเลข API", "ตัวเลข Metricool", "หมายเหตุ", "โพสต์ 12 เดือน", "วิว 12 เดือน", "ไลก์ 12 เดือน", "คอมเมนต์ 12 เดือน", "แชร์ 12 เดือน", "ER 12 เดือน", "ลิงก์"];
+function downloadCsv(
+  groups: Group[],
+  view: View,
+  stats: Record<string, AccountStat>,
+  r: { followersAt: (a: SocialAccount) => number | null; change: (a: SocialAccount) => number | null; posts: Map<string, PostTotals | null>; from: string; to: string },
+) {
+  const span = `${r.from} ถึง ${r.to}`;
+  const head = ["กลุ่ม", "รายการ", "แพลตฟอร์ม", "บัญชี", `ผู้ติดตาม ณ ${r.to}`, "เปลี่ยนแปลงในช่วง", "ที่มา", "ตัวเลข API ล่าสุด", "ตัวเลข Metricool ล่าสุด", "หมายเหตุ", `โพสต์ ${span}`, "วิว", "ไลก์", "คอมเมนต์", "แชร์", "ER", "ลิงก์"];
   const lines = groups.flatMap((g) =>
     g.accounts.map((a) => {
-      const now = currentFollowers(a, stats[a.id]);
-      const gr = growth(a);
+      const now = r.followersAt(a);
+      const gr = r.change(a);
       const st = stats[a.id];
       const source = SOURCE_BADGE[sourceOf(a, st)].label;
-      const p = posts12.get(a.id);
+      const p = r.posts.get(a.id);
       const num = (v?: number) => (v === undefined ? "" : String(v));
       return [
-        g.label, groupOf(a), PLATFORM_LABEL[a.platform], a.name, now ? String(now.value) : "", now?.date || "", gr === null ? "" : String(gr), source,
+        g.label, groupOf(a), PLATFORM_LABEL[a.platform], a.name, now === null ? "" : String(now), gr === null ? "" : String(gr), source,
         num(st?.sources?.api?.value), num(st?.sources?.metricool?.value), st?.check || "",
         num(p?.posts), num(p?.views), num(p?.likes), num(p?.comments), num(p?.shares), p?.er == null ? "" : (p.er * 100).toFixed(2) + "%",
         accountUrl(a),
@@ -599,7 +715,7 @@ function downloadCsv(groups: Group[], view: View, stats: Record<string, AccountS
   const csv = "﻿" + [head, ...lines].map((r) => r.map(cell).join(",")).join("\r\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  link.download = `followers-${view === "platform" ? "by-platform" : "by-show"}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `followers-${view === "platform" ? "by-platform" : "by-show"}-${r.from}_${r.to}.csv`;
   link.click();
   URL.revokeObjectURL(link.href);
 }
