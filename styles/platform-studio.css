@@ -562,3 +562,29 @@
     background-position: -200% 0;
   }
 }
+
+/* Daily chart hover: date, the metric and the day's top post */
+.ps-tip {
+  display: grid;
+  gap: 3px;
+  max-width: 300px;
+  padding: 8px 10px;
+  background: #fff;
+  color: #1e2a42;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px #0f172a1f;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ps-tip-top {
+  border-top: 1px solid #eef1f6;
+  padding-top: 4px;
+  color: #43506a;
+}
+.ps-tip-top em {
+  display: block;
+  font-style: normal;
+  font-weight: 700;
+  color: #1e2a42;
+}

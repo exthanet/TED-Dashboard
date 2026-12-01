@@ -149,8 +149,25 @@ function MainChart({ data, metric, color, grid, text, studio = false }: { data: 
         <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11, fill: text }} stroke={grid} minTickGap={24} ticks={studio ? ends : undefined} />
         <YAxis tickFormatter={(v: number) => f(v)} tick={{ fontSize: 11, fill: text }} stroke={studio ? "none" : grid} width={56} tickCount={studio ? 3 : undefined} />
         <Tooltip
-          labelFormatter={(d) => fullDate(String(d))}
-          formatter={(v, _n, p) => [`${v === null || v === undefined ? "-" : f(Number(v))} · ${num((p?.payload as DayPoint)?.posts || 0)} โพสต์`, METRICS[metric].label]}
+          content={({ active, payload }) => {
+            const p = active ? (payload?.[0]?.payload as DayPoint | undefined) : undefined;
+            if (!p) return null;
+            const v = p[metric] as number | null;
+            return (
+              <div className="ps-tip">
+                <b>{fullDate(p.date)}</b>
+                <span>
+                  {METRICS[metric].label} {v === null || v === undefined ? "-" : f(Number(v))} · {num(p.posts || 0)} โพสต์
+                </span>
+                {p.topTopic && (
+                  <span className="ps-tip-top">
+                    คลิปเด่น: {p.topTopic.length > 90 ? `${p.topTopic.slice(0, 90)}…` : p.topTopic}
+                    <em>{compact(p.topViews || 0)} วิว</em>
+                  </span>
+                )}
+              </div>
+            );
+          }}
         />
         <Area type={studio ? "linear" : "monotone"} dataKey={metric} stroke={color} strokeWidth={2} fill={`url(#ps-fill-${color.slice(1)})`} isAnimationActive={motion} animationDuration={700} connectNulls />
       </AreaChart>
@@ -595,6 +612,8 @@ export function PlatformStudio({ platform, cur, prev, mine, startDate, endDate, 
           </div>
         </>
       )}
+
+      {platform === "Instagram" && <div className="ps-grid">{chart}</div>}
 
       {platform === "Instagram" && (
         <div className="ps-grid g111">

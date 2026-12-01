@@ -47,12 +47,15 @@ export interface DayPoint {
   /** YouTube Analytics only (0 without it). */
   hours: number;
   subs: number;
+  /** That day's most viewed post (shown when hovering the line). */
+  topTopic?: string;
+  topViews?: number;
 }
 
 /** Every day of the range (publish date): posts, views, interaction; days without posts are 0. */
 export function dailySeries(rows: RecordRow[], start: string, end: string, deep?: Map<string, DeepNumbers>): DayPoint[] {
   if (!start || !end) return [];
-  const sums = new Map<string, { list: number[]; views: number; posts: number; likes: number; comments: number; shares: number; impressions: number; linkClicks: number; hours: number; subs: number }>();
+  const sums = new Map<string, { list: number[]; views: number; posts: number; likes: number; comments: number; shares: number; impressions: number; linkClicks: number; hours: number; subs: number; top?: RecordRow }>();
   for (const d of daysBetween(start, end)) sums.set(d, { list: [], views: 0, posts: 0, likes: 0, comments: 0, shares: 0, impressions: 0, linkClicks: 0, hours: 0, subs: 0 });
   for (const r of rows) {
     const s = sums.get(r.date);
@@ -65,6 +68,7 @@ export function dailySeries(rows: RecordRow[], start: string, end: string, deep?
     s.shares += r.shares;
     s.impressions += r.impressions || 0;
     s.linkClicks += r.linkClicks || 0;
+    if (!s.top || r.views > s.top.views) s.top = r;
     const x = deep?.get(recordKey(r));
     if (x) {
       s.hours += x.hours;
@@ -87,6 +91,7 @@ export function dailySeries(rows: RecordRow[], start: string, end: string, deep?
     linkClicks: s.linkClicks,
     hours: s.hours,
     subs: s.subs,
+    ...(s.top ? { topTopic: s.top.topic || "ไม่ระบุประเด็น", topViews: s.top.views } : {}),
   }));
 }
 
