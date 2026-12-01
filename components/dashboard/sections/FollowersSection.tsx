@@ -123,8 +123,8 @@ const dayFull = (d: string) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateStrin
 const monthTh = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("th-TH", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /**
- * The board's date filter. "month" = this month so far, "year" = the latest 12 months (the default,
- * as before), "m:YYYY-MM" / "y:YYYY" = a whole month / year (up to the latest day), "custom" = two days.
+ * The board's date filter. "month" = this month so far, "year" = the latest year from 1 January (the
+ * default), "m:YYYY-MM" / "y:YYYY" = a whole month / year (up to the latest day), "custom" = two days.
  */
 export function followersRange(key: string, anchor: string, customFrom: string, customTo: string): { from: string; to: string } {
   if (key === "month") return { from: `${anchor.slice(0, 7)}-01`, to: anchor };
@@ -142,7 +142,7 @@ export function followersRange(key: string, anchor: string, customFrom: string, 
     const b = customTo || anchor;
     return a <= b ? { from: a, to: b } : { from: b, to: a };
   }
-  return { from: shiftDay(anchor, -364), to: anchor };
+  return { from: `${anchor.slice(0, 4)}-01-01`, to: anchor };
 }
 
 export function FollowersSection({ rows, isAdmin, openSettings }: { rows: RecordRow[]; isAdmin: boolean; openSettings?: () => void }) {

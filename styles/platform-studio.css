@@ -31,6 +31,15 @@
 .ps-grid.g11 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Top | วิดีโอล่าสุด | the card that sat beside Top before. */
+.ps-grid.g111 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1200px) {
+  .ps-grid.g111 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .ps-card {
   position: relative;
   min-width: 0;
@@ -460,7 +469,8 @@
 
 @media (max-width: 900px) {
   .ps-grid.g2,
-  .ps-grid.g11 {
+  .ps-grid.g11,
+  .ps-grid.g111 {
     grid-template-columns: minmax(0, 1fr);
   }
 }

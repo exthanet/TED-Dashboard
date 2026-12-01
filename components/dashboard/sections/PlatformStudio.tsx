@@ -46,6 +46,16 @@ type Metric = "views" | "hours" | "subs" | "posts" | "medianViews" | "er" | "sha
 
 /** Clips in each "เนื้อหายอดนิยม / โพสต์ยอดนิยม / Reels ยอดนิยม" box. */
 const TOP_POSTS = 12;
+
+/** The newest videos in the range (photo and text posts left out), newest first, for "วิดีโอล่าสุด". */
+function latestVideos(rows: RecordRow[], n: number): RecordRow[] {
+  const isVideo = (r: RecordRow) => /reel|video|short|live|full|episode|tiktok|clip/i.test(r.vdoType) || !/post|photo|image|carousel|album|story/i.test(r.vdoType);
+  return rows
+    .filter(isVideo)
+    .sort((a, b) => b.date.localeCompare(a.date) || String(b.publishTime || "").localeCompare(String(a.publishTime || "")))
+    .slice(0, n);
+}
+const postedAt = (r: RecordRow) => `${fullDate(r.date)}${r.publishTime ? ` ${String(r.publishTime).slice(0, 5)} น.` : ""}`;
 const pct = (v: number, d = 1) => `${(v * 100).toFixed(d)}%`;
 const shortDate = (iso: string) => (iso ? new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${iso}T00:00:00Z`)) : "");
 const fullDate = (iso: string) => (iso ? new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${iso}T00:00:00Z`)) : "");
@@ -279,6 +289,7 @@ export function PlatformStudio({ platform, cur, prev, mine, startDate, endDate, 
 
   /** Top posts shown on every platform. */
   const top = useMemo(() => topPosts(cur, TOP_POSTS), [cur]);
+  const latest = useMemo(() => latestVideos(platform === "Instagram" ? cur.filter((r) => /reel/i.test(r.vdoType)) : cur, TOP_POSTS), [cur, platform]);
   const topics = useMemo(() => (platform === "TikTok" ? groupStats(cur, (r) => r.topicType).slice(0, 8) : []), [cur, platform]);
   const rings = useMemo(() => reachRings(cur), [cur]);
   const hours = useMemo(() => (platform === "TikTok" ? hourMedians(cur) : []), [cur, platform]);
@@ -383,12 +394,19 @@ export function PlatformStudio({ platform, cur, prev, mine, startDate, endDate, 
               )}
             </div>
           </div>
-          <div className={`ps-grid ${deepOn ? "g11" : ""}`}>
+          <div className={`ps-grid ${deepOn ? "g111" : "g11"}`}>
             <div className="ps-card">
               <h3>เนื้อหายอดนิยม</h3>
               <p className="ps-muted">วิวสูงสุดในช่วงนี้ · กดเพื่อวิเคราะห์คลิป</p>
               {top.map((r, i) => (
                 <PostRow key={`${r.url || r.contentId}-${i}`} row={r} stored={stored} i={i} onOpen={onOpen} />
+              ))}
+            </div>
+            <div className="ps-card">
+              <h3>วิดีโอล่าสุด</h3>
+              <p className="ps-muted">ลงล่าสุดในช่วงนี้ · วิวถึงวันล่าสุดที่ sync</p>
+              {latest.map((r, i) => (
+                <PostRow key={`${r.url || r.contentId}-${i}`} row={r} stored={stored} i={i} onOpen={onOpen} extra={r.publishTime ? `${String(r.publishTime).slice(0, 5)} น.` : ""} />
               ))}
             </div>
             {deepOn && (
@@ -468,10 +486,14 @@ export function PlatformStudio({ platform, cur, prev, mine, startDate, endDate, 
               </ul>
             </div>
           </div>
-          <div className="ps-grid g11">
+          <div className="ps-grid g111">
             <div className="ps-card">
               <h3>โพสต์ยอดนิยม</h3>
               <PostTiles rows={top} stored={stored} onOpen={onOpen} />
+            </div>
+            <div className="ps-card">
+              <h3>วิดีโอล่าสุด</h3>
+              <PostTiles rows={latest} stored={stored} onOpen={onOpen} />
             </div>
             <div className="ps-card">
               <h3>การมีส่วนร่วม</h3>
@@ -539,6 +561,7 @@ export function PlatformStudio({ platform, cur, prev, mine, startDate, endDate, 
               ))}
             </div>
           </div>
+          <div className="ps-grid g11">
           <div className="ps-card">
             <h3>โพสต์ยอดนิยม</h3>
             <div className="fb-row fb-th">
@@ -554,14 +577,34 @@ export function PlatformStudio({ platform, cur, prev, mine, startDate, endDate, 
               </button>
             ))}
           </div>
+          <div className="ps-card">
+            <h3>วิดีโอล่าสุด</h3>
+            <div className="fb-row fb-th">
+              <span>วิดีโอ</span>
+              <span className="n">ยอดดู</span>
+              <span className="n">ลงเมื่อ</span>
+            </div>
+            {latest.map((r, i) => (
+              <button type="button" key={`${r.url || r.contentId}-${i}`} className="fb-row" onClick={() => onOpen(r)} title="วิเคราะห์คลิปนี้">
+                <span>{r.topic || "ไม่ระบุประเด็น"}</span>
+                <b className="n">{compact(r.views)}</b>
+                <span className="n">{postedAt(r)}</span>
+              </button>
+            ))}
+          </div>
+          </div>
         </>
       )}
 
       {platform === "Instagram" && (
-        <div className="ps-grid g11">
+        <div className="ps-grid g111">
           <div className="ps-card">
             <h3>Reels ยอดนิยม</h3>
             {reels.length ? <PostTiles rows={topPosts(reels, TOP_POSTS)} stored={stored} onOpen={onOpen} /> : <p className="ps-muted">ไม่มี Reels ในช่วงนี้</p>}
+          </div>
+          <div className="ps-card">
+            <h3>Reels ล่าสุด</h3>
+            {latest.length ? <PostTiles rows={latest} stored={stored} onOpen={onOpen} /> : <p className="ps-muted">ไม่มี Reels ในช่วงนี้</p>}
           </div>
           <div className="ps-card">
             <h3>คนดูต่อหรือปัดทิ้ง (Reels)</h3>
