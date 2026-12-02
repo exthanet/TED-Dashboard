@@ -14,6 +14,7 @@ import { TRAFFIC_LABEL, type YtDeepDiveData } from "@/lib/dashboard/ytDeepDive";
 import { loadYtAnalytics } from "@/lib/ytAnalyticsData";
 import { track } from "@/lib/loadingBar";
 import { CountUp, useMotion } from "@/components/dashboard/shared/Motion";
+import { postAccount } from "@/lib/dashboard/socialAccounts";
 
 const colorOf = (p: string) => PLATFORM_COLORS[p] || "#64748b";
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
@@ -47,14 +48,15 @@ export function ShareBar({ posts, total }: { posts: ClipPost[]; total: number })
     <div className="cm-share" aria-label="สัดส่วนวิวแต่ละแพลตฟอร์ม">
       <div className="cm-share-bar">
         {posts.map((p) => (
-          <span key={p.key || p.row.url} style={{ width: `${(p.row.views / total) * 100}%`, background: colorOf(p.row.platform) }} title={`${p.row.platform} ${p.row.vdoType} · ${num(p.row.views)} วิว`} />
+          <span key={p.key || p.row.url} style={{ width: `${(p.row.views / total) * 100}%`, background: colorOf(p.row.platform) }} title={`${p.row.platform} · ${postAccount(p.row.platform, p.row.channel)} · ${p.row.vdoType} · ${num(p.row.views)} วิว`} />
         ))}
       </div>
       <div className="cm-share-legend">
         {posts.map((p) => (
           <span key={p.key || p.row.url}>
             <i style={{ background: colorOf(p.row.platform) }} />
-            {p.row.platform} <b>{Math.round((p.row.views / total) * 100)}%</b>
+            {p.row.platform}
+            {p.row.channel && p.row.channel !== "-" ? <small> · {p.row.channel}</small> : null} <b>{Math.round((p.row.views / total) * 100)}%</b>
           </span>
         ))}
       </div>

@@ -196,6 +196,29 @@ export const BRAND_CHANNEL: Record<number, string> = {
   7916751: "Off Script Off Record",
 };
 
+/** Each brand's YouTube handle (YouTube Data API, customUrl). */
+const YOUTUBE_HANDLE: Record<number, string> = {
+  6487104: "tero_digital",
+  6499952: "tindiscussion",
+  6499994: "kidsfunth",
+  6500128: "hitzthailand",
+  7916751: "offscript.offrecord",
+};
+
+/**
+ * Which account a post came from, for people: the brand (masterData Channel) and, where there is
+ * one, its handle on that platform, e.g. "ถกไม่เถียง · @thokmaithiang_official", "เพจ TERO News".
+ */
+export function postAccount(platform: string, channel: string): string {
+  const ch = (channel || "").trim();
+  if (!ch || ch === "-") return "ไม่ระบุบัญชี";
+  const id = Number(Object.keys(BRAND_CHANNEL).find((k) => BRAND_CHANNEL[Number(k)] === ch));
+  const p = platform.toLowerCase();
+  const handle = p === "youtube" ? YOUTUBE_HANDLE[id] : p === "instagram" || p === "tiktok" ? BRAND_PAGES[id]?.[p] : undefined;
+  if (handle) return `${ch} · @${handle}`;
+  return p === "facebook" ? `เพจ ${ch}` : ch;
+}
+
 /** masterData Program → the board's รายการ group, where the names differ. */
 export const PROGRAM_GROUP: Record<string, string> = { Hitzradio: "HITZ Thailand", Kidsfun: "Kids Fun คิดฝัน" };
 

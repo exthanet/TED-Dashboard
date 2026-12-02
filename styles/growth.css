@@ -2823,3 +2823,18 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* วิเคราะห์คลิป: which account each post came from */
+.clip-detail-table small.clip-account {
+  display: block;
+  color: #1e2a42;
+  font-weight: 600;
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+/* Platform link on one line with its dot and icon (a global rule made it a block). */
+.clip-detail-table td > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}

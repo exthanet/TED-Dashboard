@@ -24,6 +24,7 @@ import { loadThumbnails, thumbnailFor } from "@/lib/thumbnailData";
 import { track } from "@/lib/loadingBar";
 import { ClipComments } from "@/components/dashboard/sections/ClipComments";
 import { ClipProgramEditor } from "@/components/dashboard/sections/ClipProgramEditor";
+import { postAccount } from "@/lib/dashboard/socialAccounts";
 
 const thDate = (iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "2-digit" }) =>
   iso ? new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", ...opts }).format(new Date(`${iso}T00:00:00Z`)) : "";
@@ -187,7 +188,8 @@ export function ClipDetailPanel({ clip, allRows, days, rangeDays, latestDate, on
 
         {d.byTitle && (
           <p className="growth-notice">
-            <Link2 size={14} /> พบคลิปเดียวกัน {d.posts.length} โพสต์ใน {new Set(d.posts.map((p) => p.row.platform)).size} แพลตฟอร์ม · จับคู่จากชื่อคลิป
+            <Link2 size={14} /> พบคลิปเดียวกัน {d.posts.length} โพสต์ใน {new Set(d.posts.map((p) => p.row.platform)).size} แพลตฟอร์ม{" "}
+            {new Set(d.posts.map((p) => postAccount(p.row.platform, p.row.channel))).size} บัญชี · จับคู่จากชื่อคลิป
             (รายการเดียวกัน โพสต์ห่างกันไม่เกิน 3 วัน) ถ้าตั้งชื่อต่างกันจะไม่ถูกนับรวม
           </p>
         )}
@@ -210,13 +212,13 @@ export function ClipDetailPanel({ clip, allRows, days, rangeDays, latestDate, on
         </p>
 
         <section className="clip-detail-box">
-          <h3>แยกตามแพลตฟอร์ม</h3>
+          <h3>แยกตามแพลตฟอร์มและบัญชี</h3>
           <ShareBar posts={d.posts} total={d.totalViews} />
           <div className="table-scroll">
             <table className="clip-detail-table">
               <thead>
                 <tr>
-                  <th>แพลตฟอร์ม</th>
+                  <th>แพลตฟอร์ม / บัญชี</th>
                   <th>โพสต์</th>
                   <th className="num">วิวสะสม</th>
                   <th className="num">สัดส่วน</th>
@@ -234,6 +236,7 @@ export function ClipDetailPanel({ clip, allRows, days, rangeDays, latestDate, on
                       <a href={p.row.url || undefined} target="_blank" rel="noreferrer">
                         {p.row.platform} <ExternalLink size={11} />
                       </a>
+                      <small className="clip-account">{postAccount(p.row.platform, p.row.channel)}</small>
                       <small>{p.row.vdoType}</small>
                     </td>
                     <td>
@@ -318,7 +321,7 @@ export function ClipDetailPanel({ clip, allRows, days, rangeDays, latestDate, on
           <ul className="clip-detail-hours">
             {d.posts.map((p) => (
               <li key={`h-${p.key || p.row.url}`}>
-                <b style={{ color: colorOf(p.row.platform) }}>{p.row.platform}</b> <small>{p.row.vdoType}</small>
+                <b style={{ color: colorOf(p.row.platform) }}>{p.row.platform}</b> <small>{postAccount(p.row.platform, p.row.channel)} · {p.row.vdoType}</small>
                 <span>{hourText(p)}</span>
                 <HourChart post={p} />
               </li>
