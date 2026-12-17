@@ -27,6 +27,8 @@ export interface TvSourceStatus {
   from?: string;
   /** Rows read with a correction or left out (Excel row numbers), for a person to check. */
   problems?: string[];
+  /** Episodes not written because a number was wrong (rating outside 0–30, negative viewership). */
+  skipped?: string[];
 }
 
 export interface SyncStatus {

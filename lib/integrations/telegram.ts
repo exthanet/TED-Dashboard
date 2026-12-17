@@ -51,12 +51,14 @@ export function tvLine(report: Partial<RunReport>): string | null {
   const tv = report.tv;
   const days = [...new Set(tv?.inserted || [])].sort().map(dayTh);
   const pending = Math.max(0, ...sources.map((s) => s.pending || 0));
+  const skipped = sources.flatMap((s) => s.skipped || []);
   const from = [...new Set(sources.filter((s) => s.ok && s.from).map((s) => FROM[s.from!] || s.from!))].join(" / ");
   const parts = [
     days.length ? `ใหม่ ${days.join(", ")}` : "ไม่มีเทปใหม่",
     tv?.updated ? `อัปเดต ${n(tv.updated)} เทป` : "",
     tv?.latest ? `ล่าสุดมี rating ${dayTh(tv.latest)}` : "",
     pending ? `รอ rating ${n(pending)}` : "",
+    skipped.length ? `⚠️ ข้าม ${n(skipped.length)} เทปที่ตัวเลขผิด (${skipped.slice(0, 3).join(" · ")}${skipped.length > 3 ? " …" : ""}) ให้แก้ในไฟล์` : "",
     from ? `จาก${from}` : "",
   ].filter(Boolean);
   // Programs named from their clips: the newest day's name and clip count, and rows to check.

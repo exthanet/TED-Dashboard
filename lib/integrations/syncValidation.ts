@@ -244,7 +244,21 @@ export function validateMerge(
  * Checks for the TV step (rating workbook → masterData), run on top of the
  * digital merge. Numbering continues after the digital checks.
  */
-export function validateTv(before: Row[], tv: TvMergeResult, episodes: TvEpisode[]): Check[] {
+/**
+ * Why an episode read from the TV workbook cannot be written, or null when it is fine: a rating
+ * (total or zone) outside 0–30, or a negative viewership. The sync leaves such an episode out
+ * (the stored one, if any, stays as it was) and writes everything else; check 15 uses the same rule.
+ */
+export function tvEpisodeProblem(e: TvEpisode): string | null {
+  const zones: [string, number][] = [["rating", e.rating], ["15+BKK", e.bkk], ["15+URBAN", e.urban], ["15+BKK&URBAN", e.bkkUrban], ["15+RURAL", e.rural]];
+  const out = zones.find(([, v]) => !(v >= 0 && v < 30));
+  if (out) return `${e.date} ${e.channel} ${out[0]} ${out[1]} (ต้องอยู่ในช่วง 0–30)`;
+  if (e.viewers < 0) return `${e.date} ${e.channel} viewership ${e.viewers} ติดลบ`;
+  return null;
+}
+
+/** `skipped`: episodes left out by tvEpisodeProblem, listed under check 15 for a person to fix in the workbook. */
+export function validateTv(before: Row[], tv: TvMergeResult, episodes: TvEpisode[], skipped: string[] = []): Check[] {
   const checks: Check[] = [];
   const add = (name: string, pass: boolean, detail: string, warnings?: string[]) =>
     checks.push({ name, pass, detail, ...(warnings?.length ? { warnings } : {}) });
@@ -309,8 +323,8 @@ export function validateTv(before: Row[], tv: TvMergeResult, episodes: TvEpisode
   // 15. Numbers make sense and follow the audience rule.
   const bad: string[] = [];
   for (const e of episodes) {
-    for (const v of [e.rating, e.bkk, e.urban, e.bkkUrban, e.rural]) if (!(v >= 0 && v < 30)) bad.push(`${e.date} ${e.channel} rating ${v}`);
-    if (e.viewers < 0) bad.push(`${e.date} viewership ${e.viewers}`);
+    const p = tvEpisodeProblem(e);
+    if (p) bad.push(p);
   }
   for (const r of after.filter(isTvRow)) {
     if ([...TV_OWNED].some((c) => Number(r[c]) < 0)) bad.push(`${tvKey(r.Date, r.Program, r.Channel)} ติดลบ`);
@@ -319,8 +333,8 @@ export function validateTv(before: Row[], tv: TvMergeResult, episodes: TvEpisode
   add(
     "15. TV: ตัวเลขถูกต้อง",
     bad.length === 0,
-    `rating อยู่ในช่วง 0–30 · Audience = rating × 700,000 · rating เดิมถูกปรับตามไฟล์ ${revised.length} เทป (ให้คนตรวจ)`,
-    [...bad.slice(0, 10), ...revised.slice(0, 10).map((u) => `${u.key}: ${u.before.TV_Rating_Total} → ${u.after.TV_Rating_Total}`)],
+    `rating อยู่ในช่วง 0–30 · Audience = rating × 700,000 · rating เดิมถูกปรับตามไฟล์ ${revised.length} เทป (ให้คนตรวจ)${skipped.length ? ` · ข้ามเทปที่ตัวเลขผิด ${skipped.length} เทป (ไม่ได้เขียน ให้แก้ในไฟล์)` : ""}`,
+    [...bad.slice(0, 10), ...skipped.slice(0, 10).map((p) => `ข้าม: ${p}`), ...revised.slice(0, 10).map((u) => `${u.key}: ${u.before.TV_Rating_Total} → ${u.after.TV_Rating_Total}`)],
   );
 
   // 16. The dashboard still reads every episode once, and dates stay plain days.

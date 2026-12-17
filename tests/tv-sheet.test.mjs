@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { episodeNumbers, mergeTvEpisodes, parseTvSheet, thaiDay } from "../lib/integrations/tvSheet.ts";
-import { validateTv } from "../lib/integrations/syncValidation.ts";
+import { tvEpisodeProblem, validateTv } from "../lib/integrations/syncValidation.ts";
+import { tvLine } from "../lib/integrations/telegram.ts";
 
 const ONE_HEADER = ["วันที่", "ประเภทเนื้อหา", "เวลาออกอากาศ\r\n(ไม่รวมโฆษณา)", "ประเด็น", "เรตติง ONE", "เรตติง GMM", "15+BKK", "15+URBAN", "15+BKK&URBAN", "15+RURAL", "Viewership (15+)", "เรทติงรายการ (นาที)", "ถกไม่เถียง ONE \r\n15.45 - 16.30 น.", "โหนกระแส\r\n12.35 - 13.30 น.", "เรทติงคู่แข่งช่อง 3", "เรตติง"];
 
@@ -94,4 +95,28 @@ test("validation blocks a changed team column on a TV row", () => {
   r.rows[0] = { ...r.rows[0], Topic: "แก้เอง" };
   const c13 = validateTv(rows, r, [ep({})]).find((c) => c.name.startsWith("13."));
   assert.equal(c13.pass, false);
+});
+
+test("an episode with a wrong number is named, the rest are fine", () => {
+  assert.equal(tvEpisodeProblem(ep({})), null);
+  assert.match(tvEpisodeProblem(ep({ date: "2026-12-15", rating: 40 })), /2026-12-15 One31 rating 40/);
+  assert.match(tvEpisodeProblem(ep({ rural: -0.1 })), /15\+RURAL -0.1/);
+  assert.match(tvEpisodeProblem(ep({ viewers: -5 })), /viewership -5/);
+  assert.ok(tvEpisodeProblem(ep({ rating: NaN })));
+});
+
+test("skipped episodes: the run passes check 15 and lists them for the team; Telegram says so", () => {
+  const rows = [tvRow({})];
+  const good = [ep({}), ep({ date: "2026-01-06" })];
+  const skipped = [tvEpisodeProblem(ep({ date: "2026-12-15", rating: 40 }))];
+  const r = mergeTvEpisodes(rows, good);
+  const checks = validateTv(rows, r, good, skipped);
+  assert.ok(checks.every((c) => c.pass), JSON.stringify(checks.filter((c) => !c.pass)));
+  const c15 = checks.find((c) => c.name.startsWith("15."));
+  assert.match(c15.detail, /ข้ามเทปที่ตัวเลขผิด 1 เทป/);
+  assert.ok(c15.warnings.some((w) => w.startsWith("ข้าม: 2026-12-15 One31 rating 40")));
+  // A wrong episode that was not skipped still stops the run.
+  assert.equal(validateTv(rows, mergeTvEpisodes(rows, [ep({ rating: 40 })]), [ep({ rating: 40 })]).find((c) => c.name.startsWith("15.")).pass, false);
+  const line = tvLine({ tvSources: [{ id: "a", name: "ถกไม่เถียง ONE31", ok: true, skipped }], tv: { inserted: [], updated: 0 } });
+  assert.match(line, /ข้าม 1 เทปที่ตัวเลขผิด \(2026-12-15 One31 rating 40/);
 });

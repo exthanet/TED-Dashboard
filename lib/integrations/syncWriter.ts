@@ -164,6 +164,8 @@ export interface TvSourceStatus {
   from?: string;
   /** Rows read with a correction or left out, for a person to check. */
   problems?: string[];
+  /** Episodes not written because a number was wrong (rating outside 0–30, negative viewership). */
+  skipped?: string[];
 }
 
 /** An optional data source beside the platforms (e.g. YouTube Analytics): never fails the run. */

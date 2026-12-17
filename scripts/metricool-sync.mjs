@@ -59,7 +59,7 @@ import {
   writeRunReport,
   writeSnapshot,
 } from "../lib/integrations/syncWriter.ts";
-import { validateMerge, validateTv } from "../lib/integrations/syncValidation.ts";
+import { tvEpisodeProblem, validateMerge, validateTv } from "../lib/integrations/syncValidation.ts";
 import { invalidateDashboardCache, writeDashboardCache } from "../lib/integrations/dashboardCacheWriter.ts";
 import { buildGrowth, growthDayFor, writeGrowth } from "../lib/integrations/growthWriter.ts";
 import { thumbOf, writeThumbnails } from "../lib/integrations/thumbnailWriter.ts";
@@ -453,7 +453,7 @@ mark("รวมและตรวจข้อมูล");
 const tvRun = await tvStep(result.merged);
 mark("TV");
 const finalRows = tvRun.result ? tvRun.result.rows : result.merged;
-const tvChecks = tvRun.result ? validateTv(result.merged, tvRun.result, tvRun.episodes) : [];
+const tvChecks = tvRun.result ? validateTv(result.merged, tvRun.result, tvRun.episodes, tvRun.skipped) : [];
 // แยกรายการย่อย: new posts and old ones the rules now match move to the sub-show; rows the
 // system moved go back when their rule is off. Only Program changes; the rest is checked above.
 const splits = await programSplitStep(finalRows);
@@ -578,7 +578,8 @@ try {
   }
   mark("snapshot และสำเนา dashboard");
   report.message = `อัปเดต ${result.updated.length} · ใหม่ ${result.inserted.length} · ลบแถวซ้ำ ${dedupe.removed.length} · รอตรวจ ${review.length}` +
-    (tvRun.result ? ` · TV อัปเดต ${tvRun.result.updated.length} เทป ใหม่ ${tvRun.result.inserted.length}` : "");
+    (tvRun.result ? ` · TV อัปเดต ${tvRun.result.updated.length} เทป ใหม่ ${tvRun.result.inserted.length}` : "") +
+    (tvRun.skipped?.length ? ` · ข้ามเทป TV ที่ตัวเลขผิด ${tvRun.skipped.length}` : "");
   await writeCompetitors(fsdb, tvRun.competitors);
   // Accounts whose first API run is now written count growth from the next run.
   for (const a of tiktokAccounts) {
@@ -816,12 +817,13 @@ async function tvStep(rows) {
     tvStatus.push({ id: "-", name: "รายการแหล่งข้อมูล TV", ok: false, error: String(e.message).slice(0, 200) });
   }
   sources = sources.filter((s) => s.enabled);
-  if (!sources.length) return { result: null, episodes: [], competitors: [] };
+  if (!sources.length) return { result: null, episodes: [], competitors: [], skipped: [] };
   const { default: XLSX } = await import("xlsx");
   const creds = graphCredentials();
   let token = "";
   const books = new Map();
   const episodes = [];
+  const skipped = [];
   const competitors = [];
   // Tabs an admin uploaded in the dashboard (tvUploads/{sourceId}).
   const uploads = new Map();
@@ -903,19 +905,31 @@ async function tvStep(rows) {
       } else {
         throw new Error("ยังไม่มีข้อมูล: ใส่ลิงก์ไฟล์ใน แหล่งข้อมูล TV, อัปโหลดไฟล์ใน dashboard (เครื่องมือ admin → อัปโหลดไฟล์ TV) หรือตั้งค่า Microsoft Graph");
       }
-      episodes.push(...parsed.episodes);
+      // An episode with a wrong number (rating outside 0–30, negative viewership) is left out:
+      // the rest of the run is written, the stored episode stays as it was, and the team fixes the file.
+      const keep = [];
+      const bad = [];
+      for (const e of parsed.episodes) {
+        const p = tvEpisodeProblem(e);
+        if (p) bad.push(p);
+        else keep.push(e);
+      }
+      episodes.push(...keep);
+      skipped.push(...bad);
       competitors.push({ source: s, rows: parsed.competitors });
-      Object.assign(status, { ok: true, episodes: parsed.episodes.length, pending: parsed.pending.length, cancelled: parsed.cancelled.length, competitors: parsed.competitors.length });
-      // Rows read with a correction or left out (a Nielsen tab's dates): for a person to check.
-      if (parsed.problems?.length) status.problems = parsed.problems.slice(0, 20);
+      Object.assign(status, { ok: true, episodes: keep.length, pending: parsed.pending.length, cancelled: parsed.cancelled.length, competitors: parsed.competitors.length });
+      if (bad.length) status.skipped = bad.slice(0, 20);
+      // Rows read with a correction or left out (a Nielsen tab's dates), and episodes skipped: for a person to check.
+      const problems = [...bad.map((p) => `ข้าม (ตัวเลขผิด ไม่ได้เขียน): ${p}`), ...(parsed.problems || [])];
+      if (problems.length) status.problems = problems.slice(0, 20);
     } catch (e) {
       status.error = String(e.message || e).slice(0, 200);
     }
     tvStatus.push(status);
-    console.log(`  ${s.name}${status.from ? ` [${status.from}]` : ""}: ${status.ok ? `${status.episodes} เทป · รอ rating ${status.pending} · งด ${status.cancelled} · คู่แข่ง ${status.competitors}` : `ERROR ${status.error}`}`);
+    console.log(`  ${s.name}${status.from ? ` [${status.from}]` : ""}: ${status.ok ? `${status.episodes} เทป · รอ rating ${status.pending} · งด ${status.cancelled} · คู่แข่ง ${status.competitors}${status.skipped?.length ? ` · ข้าม ${status.skipped.length} เทป (ตัวเลขผิด)` : ""}` : `ERROR ${status.error}`}`);
     for (const p of status.problems || []) console.log(`      ติด: ${p}`);
   }
-  if (!episodes.length) return { result: null, episodes, competitors };
+  if (!episodes.length) return { result: null, episodes, competitors, skipped };
   // Tabs without episode names (เงินทองของจริง): named from the day's clips.
   const naming = nameEpisodes(episodes, rows);
   if (naming.named || naming.waiting.length) console.log(`  ชื่อตอนจากคลิป: ${naming.named} เทป · ยังไม่มีคลิปของวันนั้น ${naming.waiting.length}${naming.waiting.length ? ` (${naming.waiting.slice(-5).join(", ")})` : ""}`);
@@ -924,7 +938,7 @@ async function tvStep(rows) {
   fs.writeFileSync(path.join(outDir, "tv-updated.csv"), csvText(lines, ["key", "before", "after"]));
   fs.writeFileSync(path.join(outDir, "tv-summary.json"), JSON.stringify({ sources: tvStatus, updated: merged.updated.length, inserted: merged.inserted.map((r) => `${r.Date} ${r.Channel}`), mergedCopies: merged.removed.length, conflicts: merged.conflicts, audienceFixed: merged.audienceFixed }, null, 2));
   console.log(`  TV merge: อัปเดต ${merged.updated.length} เทป · ใหม่ ${merged.inserted.length} · รวมแถวซ้ำ ${merged.removed.length} · rating ไม่ตรงกัน ${merged.conflicts.length}`);
-  return { result: merged, episodes, competitors };
+  return { result: merged, episodes, competitors, skipped };
 }
 
 function csvText(rows, cols) {

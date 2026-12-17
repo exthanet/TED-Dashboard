@@ -53,7 +53,9 @@ export function buildEmail(report: RunReport, dashboardUrl = DASHBOARD_URL): { s
   );
   const integrations = Object.entries(report.integrations || {}).map(([n, s]) => `${n}: ${s.ok ? "✅" : "❌"} ${s.detail}${s.error ? ` · ${s.error}` : ""}`);
   const tv = (report.tvSources || []).map((s) =>
-    s.ok ? `${s.name}: ${s.episodes} เทป${s.from ? ` (${s.from === "upload" ? "ไฟล์ที่อัปโหลด" : "SharePoint"})` : ""}` : `${s.name}: อ่านไม่ได้ · ${s.error}`,
+    s.ok
+      ? `${s.name}: ${s.episodes} เทป${s.from ? ` (${s.from === "upload" ? "ไฟล์ที่อัปโหลด" : "SharePoint"})` : ""}${s.skipped?.length ? ` · ข้าม ${s.skipped.length} เทปที่ตัวเลขผิด: ${s.skipped.join(" · ")}` : ""}`
+      : `${s.name}: อ่านไม่ได้ · ${s.error}`,
   );
   const rows: [string, string][] = [
     ["สถานะ", `${icon} ${STATUS_TH[report.status]}`],
