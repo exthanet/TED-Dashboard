@@ -67,3 +67,22 @@ html[data-theme="light"] .sidebar nav .sidebar-sub-head { color: #6b7280; }
 .website-card h3 { flex-wrap: wrap; }
 .website-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .website-dates .date-filter { min-width: min(100%, 420px); }
+.website-sample.real { background: #ecfdf3; border-color: #a7f3c4; color: #166534; }
+.website-src-tag.sample { color: #8a5a00; border-color: #f3d28c; background: #fff7e6; }
+.website-path { max-width: 0; width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.website-card table { table-layout: auto; }
+.website-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.website-real-note { margin-top: 8px; padding-top: 6px; border-top: 1px dashed #e5e9f0; color: #166534; }
+.website-kw-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.website-kw-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; font-size: 12.5px; color: inherit; cursor: pointer; }
+.website-kw-tabs button.on { border-color: #e0262b; background: #fff1f1; font-weight: 600; }
+.website-kw-tabs i { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; border-radius: 999px; color: #fff; font-style: normal; font-size: 9.5px; font-weight: 700; }
+.website-kw-tabs b { color: #64748b; font-weight: 600; }
+.website-kw-prog { color: #64748b; white-space: nowrap; font-size: 12px; }
+.dark .website-kw-tabs button { background: transparent; border-color: #334155; }
+.dark .website-kw-tabs button.on { background: rgba(224, 38, 43, 0.15); }
+.website-kw th .sort-head { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.website-kw th .sort-head span { font-size: 9px; color: #94a3b8; }
+.website-kw th[aria-sort="ascending"] .sort-head, .website-kw th[aria-sort="descending"] .sort-head { color: #e0262b; }
+.website-kw th[aria-sort="ascending"] .sort-head span, .website-kw th[aria-sort="descending"] .sort-head span { color: #e0262b; }
+.website-kw th .sort-head:hover { text-decoration: underline; }

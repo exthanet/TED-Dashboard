@@ -320,7 +320,7 @@ export default function Dashboard() {
           <MonthlyReportSection rows={model.rows} program={model.program} latestDate={model.dataLatestDate} isAdmin={isAdmin} userName={auth.user?.name || auth.user?.email || ""} />
         )}
 
-        {activeTab === "website" && <WebsiteSection />}
+        {activeTab === "website" && <WebsiteSection program={model.filterInputs.program} />}
         {activeTab === "followers" && <FollowersSection rows={model.rows} isAdmin={isAdmin} openSettings={() => setSocialAccountsOpen(true)} />}
 
         {activeTab === "help" && <HelpSection isAdmin={isAdmin || perms.advanced} />}

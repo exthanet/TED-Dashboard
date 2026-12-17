@@ -92,8 +92,8 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
           { id: "advice", label: "คำแนะนำ", icon: <ListChecks />, tab: "advice", perm: "advanced" },
         ],
       },
-      { id: "website", label: "เว็บไซต์", icon: <Globe2 />, tab: "website" },
       { id: "rating", label: "TV Rating", icon: <Tv /> },
+      { id: "website", label: "เว็บไซต์", icon: <Globe2 />, tab: "website" },
     ],
   },
   {
