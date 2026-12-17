@@ -19,6 +19,8 @@ import {
   Layers,
   LayoutList,
   Search,
+  Share2,
+  Globe2,
   Hash,
   LayoutDashboard,
   Lightbulb,
@@ -38,7 +40,7 @@ import {
 import { BRAND } from "@/lib/brand";
 import { can, type Perm } from "@/lib/auth/permissions";
 
-type Tab = "overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers";
+type Tab = "overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers" | "website";
 
 interface DashboardSidebarProps extends Pick<DashboardModel, "menuOpen" | "setMenuOpen" | "setSourceOpen"> {
   currentUser?: AuthUser | null;
@@ -57,7 +59,7 @@ interface DashboardSidebarProps extends Pick<DashboardModel, "menuOpen" | "setMe
   onLogout?: () => void;
 }
 
-type NavItem = { id: string; label: string; icon: ReactNode; tab?: Tab; adminOnly?: boolean; perm?: Perm };
+type NavItem = { id: string; label: string; icon: ReactNode; tab?: Tab; adminOnly?: boolean; perm?: Perm; /** A folding item (Social media): its sub-items, hidden at first. */ children?: NavItem[] };
 
 const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean }[] = [
   {
@@ -65,18 +67,26 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
     label: "รายงาน",
     items: [
       { id: "overview", label: "ภาพรวม", icon: <LayoutDashboard /> },
-      { id: "search-results", label: "ผลการค้นหา", icon: <Search />, tab: "search" },
-      { id: "ranking", label: "Ranking ดี/แย่", icon: <ListOrdered /> },
-      { id: "ai-analysis", label: "Executive Analysis", icon: <Lightbulb /> },
-      { id: "platforms", label: "แพลตฟอร์ม", icon: <BarChart3 /> },
-      { id: "program-report", label: "รวมรายการ", icon: <LayoutList />, tab: "programs" },
-      { id: "trending-hashtags", label: "Trending Hashtag", icon: <Hash />, tab: "trending" },
-      { id: "topics", label: "ประเภทเนื้อหา", icon: <Sparkles /> },
+      {
+        id: "social",
+        label: "Social media",
+        icon: <Share2 />,
+        children: [
+          { id: "search-results", label: "ผลการค้นหา", icon: <Search />, tab: "search" },
+          { id: "ranking", label: "Ranking ดี/แย่", icon: <ListOrdered /> },
+          { id: "ai-analysis", label: "Executive Analysis", icon: <Lightbulb /> },
+          { id: "platforms", label: "แพลตฟอร์ม", icon: <BarChart3 /> },
+          { id: "program-report", label: "รวมรายการ", icon: <LayoutList />, tab: "programs" },
+          { id: "trending-hashtags", label: "Trending Hashtag", icon: <Hash />, tab: "trending" },
+          { id: "topics", label: "ประเภทเนื้อหา", icon: <Sparkles /> },
+          { id: "best", label: "Top 10 ประเด็น", icon: <Trophy /> },
+          { id: "compare", label: "ผลงานรายเทป", icon: <FileSpreadsheet /> },
+          { id: "monthly-report", label: "รายงานรายเดือน", icon: <Presentation />, tab: "monthly", perm: "monthlyReport" },
+          { id: "followers", label: "ผู้ติดตาม", icon: <UsersRound />, tab: "followers" },
+        ],
+      },
+      { id: "website", label: "เว็บไซต์", icon: <Globe2 />, tab: "website" },
       { id: "rating", label: "TV Rating", icon: <Tv /> },
-      { id: "best", label: "Top 10 ประเด็น", icon: <Trophy /> },
-      { id: "compare", label: "ผลงานรายเทป", icon: <FileSpreadsheet /> },
-      { id: "monthly-report", label: "รายงานรายเดือน", icon: <Presentation />, tab: "monthly", perm: "monthlyReport" },
-      { id: "followers", label: "ผู้ติดตาม", icon: <UsersRound />, tab: "followers" },
     ],
   },
   {
@@ -97,7 +107,7 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
     label: "รายได้",
     items: [
       { id: "revenue", label: "YouTube Revenue", icon: <BadgeDollarSign />, tab: "revenue", perm: "revenue" },
-      { id: "affiliate", label: "Affiliate Program", icon: <BadgeDollarSign />, tab: "affiliate", perm: "revenue" },
+      { id: "affiliate", label: "YouTube Affiliate", icon: <BadgeDollarSign />, tab: "affiliate", perm: "revenue" },
       { id: "acc", label: "Monthly ACC", icon: <FileSpreadsheet />, tab: "acc", perm: "revenue" },
     ],
   },
@@ -107,7 +117,7 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
     items: [{ id: "help", label: "คู่มือ & FAQ", icon: <CircleHelp />, tab: "help" }],
   },
 ];
-const SECTION_IDS = GROUPS[0].items.filter((i) => !i.tab).map((i) => i.id).filter((id) => id !== "overview");
+const SECTION_IDS = GROUPS[0].items.flatMap((i) => i.children || [i]).filter((i) => !i.tab).map((i) => i.id).filter((id) => id !== "overview");
 const GROUP_KEY = "sidebar-groups";
 
 const thTime = (iso: string) =>
@@ -162,7 +172,8 @@ export function DashboardSidebar({
   onLogout,
 }: DashboardSidebarProps) {
   const isAdmin = currentUser?.role === "admin";
-  const allowed = (item: NavItem) => (!item.adminOnly || isAdmin) && (!item.perm || can(currentUser, item.perm));
+  const allowed = (item: NavItem): boolean =>
+    (!item.adminOnly || isAdmin) && (!item.perm || can(currentUser, item.perm)) && (!item.children || item.children.some(allowed));
   const [section, setSection] = useState("overview");
   // The section picked in the menu stays highlighted until the person scrolls
   // themselves: side-by-side sections share a top, and the smooth scroll passes others.
@@ -181,9 +192,10 @@ export function DashboardSidebar({
       /* storage unavailable: all groups open */
     }
   }, []);
-  const toggleGroup = (id: string) =>
+  // `startsClosed`: an item folded until opened (Social media); groups start open.
+  const toggleGroup = (id: string, startsClosed = false) =>
     setCollapsed((c) => {
-      const next = { ...c, [id]: !c[id] };
+      const next = { ...c, [id]: startsClosed ? c[id] === false : !c[id] };
       try {
         localStorage.setItem(GROUP_KEY, JSON.stringify(next));
       } catch {
@@ -280,7 +292,22 @@ export function DashboardSidebar({
     };
     window.setTimeout(() => jump(switching), 0);
   };
-  const isActive = (item: NavItem) => (item.tab ? activeTab === item.tab : activeTab === "overview" && section === item.id);
+  const isActive = (item: NavItem): boolean =>
+    item.children ? item.children.some(isActive) : item.tab ? activeTab === item.tab : activeTab === "overview" && section === item.id;
+  // Folding items (Social media) start closed; they open by a click (remembered with the groups).
+  const subOpen = (item: NavItem) => collapsed[`sub:${item.id}`] === false;
+  const link = (item: NavItem) => (
+    <a
+      key={item.id}
+      href={item.tab ? undefined : `#${item.id}`}
+      className={isActive(item) ? "active" : ""}
+      onClick={(e) => go(item, e)}
+      role={item.tab ? "button" : undefined}
+    >
+      {item.icon}
+      {item.label}
+    </a>
+  );
   const run = (fn?: () => void) => () => {
     setToolsOpen(false);
     setAccountOpen(false);
@@ -314,18 +341,27 @@ export function DashboardSidebar({
               </button>
               {!collapsed[g.id] && (
                 <nav>
-                  {g.items.filter(allowed).map((item) => (
-                    <a
-                      key={item.id}
-                      href={item.tab ? undefined : `#${item.id}`}
-                      className={isActive(item) ? "active" : ""}
-                      onClick={(e) => go(item, e)}
-                      role={item.tab ? "button" : undefined}
-                    >
-                      {item.icon}
-                      {item.label}
-                    </a>
-                  ))}
+                  {g.items.filter(allowed).map((item) =>
+                    item.children ? (
+                      <div key={item.id}>
+                        <a
+                          role="button"
+                          tabIndex={0}
+                          className={`sidebar-parent ${!subOpen(item) && isActive(item) ? "active" : ""}`}
+                          aria-expanded={subOpen(item)}
+                          onClick={() => toggleGroup(`sub:${item.id}`, true)}
+                          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggleGroup(`sub:${item.id}`, true))}
+                        >
+                          {item.icon}
+                          {item.label}
+                          <ChevronDown className="sub-chevron" />
+                        </a>
+                        {subOpen(item) && <div className="sidebar-sub">{item.children.filter(allowed).map(link)}</div>}
+                      </div>
+                    ) : (
+                      link(item)
+                    ),
+                  )}
                 </nav>
               )}
             </div>

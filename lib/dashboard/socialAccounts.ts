@@ -154,6 +154,25 @@ export function followersOn(stat: AccountStat | undefined, day: string): number 
   return best ? best[1] : null;
 }
 
+/**
+ * Followers an account had on `day`: the latest number when `day` is at or after it, else the last
+ * reading on or before it. A typed number (รอตรวจสอบ) counts from the day it was typed. null = unknown.
+ */
+export function followersAt(a: SocialAccount, stat: AccountStat | undefined, day: string): number | null {
+  if (a.source === "manual") return a.manualDate && a.manualDate <= day ? (currentFollowers(a, stat)?.value ?? null) : null;
+  if (stat?.latest && day >= stat.latest.date) return stat.latest.value;
+  return followersOn(stat, day);
+}
+
+/** Followers gained from the day before `from` to `to`; null for typed numbers or without history that far back. */
+export function followersChange(a: SocialAccount, stat: AccountStat | undefined, from: string, to: string): number | null {
+  if (a.source === "manual") return null;
+  const end = followersAt(a, stat, to);
+  const before = new Date(Date.parse(`${from}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  const start = followersOn(stat, before);
+  return end === null || start === null ? null : end - start;
+}
+
 /** Add days to a series; a newer reading of the same day replaces the old one. */
 export function mergeSeries(series: Record<string, number>, add: [string, number][]): AccountStat {
   const out = { ...series };

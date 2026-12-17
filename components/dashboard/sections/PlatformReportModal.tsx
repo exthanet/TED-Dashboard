@@ -1,15 +1,17 @@
 "use client";
 // One platform's board from รายงานรวมแพลตฟอร์ม (PlatformStudio / TvStudio), opened over the
 // overview from the Cross Platform totals. Same rows, range and comparison as that report;
-// a switch at the top moves between platforms without closing.
+// a dropdown at the top (round logo + name) moves between platforms without closing.
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import type { RecordRow } from "@/lib/dashboard/types";
 import { inRange } from "@/lib/dashboard/platformReport";
 import { DIGITAL } from "@/lib/dashboard/platformStudio";
-import { PLATFORM_COLORS } from "@/lib/dashboard/constants";
 import { PlatformStudio, TvStudio } from "@/components/dashboard/sections/PlatformStudio";
 import { ClipDetailPanel } from "@/components/dashboard/sections/ClipDetailPanel";
+import { LogoPicker, type LogoPickerItem } from "@/components/dashboard/shared/LogoPicker";
+import { PlatformMark } from "@/components/dashboard/shared/PlatformMark";
+import { compact, num } from "@/lib/dashboard/format";
 
 const thDate = (iso: string) => (iso ? new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${iso}T00:00:00Z`)) : "");
 const PLATFORMS = [...DIGITAL, "TV"] as const;
@@ -48,6 +50,23 @@ export function PlatformReportModal({
   }, [platform, opened, onClose]);
 
   const cur = useMemo(() => inRange(rows, startDate, endDate), [rows, startDate, endDate]);
+  // The picker: each platform's round logo, name, and its views + posts in this range.
+  const pickerItems = useMemo<LogoPickerItem[]>(
+    () =>
+      PLATFORMS.map((p) => {
+        const list = cur.filter((r) => r.platform === p);
+        const tv = p === "TV";
+        const total = list.reduce((a, r) => a + (tv ? r.audienceTotal + r.gmmAudience : r.views), 0);
+        return {
+          id: p,
+          label: tv ? "TV Rating" : p,
+          sub: list.length ? (tv ? `ผู้ชม ${compact(total)} · ${num(list.length)} วันออกอากาศ` : `${compact(total)} วิว · ${num(list.length)} โพสต์`) : "ไม่มีข้อมูลในช่วงนี้",
+          logo: tv ? <b>TV</b> : <PlatformMark platform={p} size={17} />,
+          color: tv ? "#f59e0b" : "#ffffff",
+        };
+      }),
+    [cur],
+  );
   const prev = useMemo(() => (comparePeriod ? inRange(rows, comparePeriod.start, comparePeriod.end) : []), [rows, comparePeriod]);
   if (!platform || !shown) return null;
   const of = (list: RecordRow[]) => list.filter((r) => r.platform === shown);
@@ -63,18 +82,11 @@ export function PlatformReportModal({
         </button>
         <div className="platform-modal-head">
           <div>
-            <h2>{shown === "TV" ? "TV Rating" : shown}</h2>
+            <h2 className="sr-only">{shown === "TV" ? "TV Rating" : shown}</h2>
+            <LogoPicker items={pickerItems} value={shown} onChange={setShown} label="แพลตฟอร์ม" size="lg" />
             <p className="growth-sub">
               {thDate(startDate)} – {thDate(endDate)} · ตามตัวกรองด้านบน{compareText ? ` · % ${compareText}` : ""}
             </p>
-          </div>
-          <div className="segmented">
-            {PLATFORMS.map((p) => (
-              <button key={p} className={shown === p ? "active" : ""} onClick={() => setShown(p)}>
-                <i className="platform-modal-dot" style={{ background: p === "TV" ? "#f59e0b" : PLATFORM_COLORS[p] }} />
-                {p === "TV" ? "TV" : p}
-              </button>
-            ))}
           </div>
         </div>
         {!c.length ? (

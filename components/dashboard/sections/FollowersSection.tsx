@@ -20,6 +20,8 @@ import {
   boardTotal,
   currentFollowers,
   followersOn,
+  followersAt as followersAtDay,
+  followersChange,
   groupOf,
   shortCount,
   type AccountStat,
@@ -227,20 +229,9 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
   // Posts of the same days no account on the board covers: one more row, so the rows add up to the views card.
   const unlinked = useMemo(() => (lastPostDay ? unlinkedPosts(shown, rows, range.from, range.to) : null), [rows, shown, lastPostDay, range]);
   // Followers on the range's last day (the latest number when the range reaches it; typed numbers as typed).
-  const followersAt = (a: SocialAccount): number | null => {
-    const st = stats[a.id];
-    // A typed number counts from the day it was typed, not for earlier ranges.
-    if (a.source === "manual") return a.manualDate && a.manualDate <= range.to ? (currentFollowers(a, st)?.value ?? null) : null;
-    if (st?.latest && range.to >= st.latest.date) return st.latest.value;
-    return followersOn(st, range.to);
-  };
+  const followersAt = (a: SocialAccount): number | null => followersAtDay(a, stats[a.id], range.to);
   // Change over the range: last day minus the day before it starts; null without history that far back.
-  const change = (a: SocialAccount): number | null => {
-    if (a.source === "manual") return null;
-    const end = followersAt(a);
-    const start = followersOn(stats[a.id], shiftDay(range.from, -1));
-    return end === null || start === null ? null : end - start;
-  };
+  const change = (a: SocialAccount): number | null => followersChange(a, stats[a.id], range.from, range.to);
   const historyFrom = (a: SocialAccount) => Object.keys(stats[a.id]?.series || {}).sort()[0] || "";
   const rangeTotal = shown.reduce((sum, a) => sum + (followersAt(a) || 0), 0);
   const rangeKnown = shown.filter((a) => followersAt(a) !== null).length;

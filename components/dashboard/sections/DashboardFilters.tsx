@@ -1,6 +1,5 @@
 "use client";
 import { SelectBox } from "@/components/dashboard/shared/SelectBox";
-import { ProgramChecks } from "@/components/dashboard/shared/ProgramChecks";
 import { programLabel } from "@/lib/dashboard/programFilter";
 import { Input } from "@/components/ui/input";
 import type { DashboardModel } from "@/hooks/useDashboard";
@@ -11,7 +10,7 @@ import { Search, X } from "lucide-react";
 import { searchTerms } from "@/lib/dashboard/search";
 
 /** The program the dashboard opens with; "ล้างทั้งหมด" goes back to it. */
-const DEFAULT_PROGRAM = "ถกไม่เถียง";
+export const DEFAULT_PROGRAM = "ถกไม่เถียง";
 const shiftDay = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 const thDay = (iso: string, withYear: boolean) =>
   new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) }).format(
@@ -99,11 +98,10 @@ export function DashboardFilters({
   return (
     <>
       {/* Phones keep only รายการ and วันเดือนปี; app/dashboard.tsx resets the rest */}
-      <div className="topbar">
-        {programLocked ? (
+      {/* รายการ sits in the top bar (SectionTabs → ProgramPicker); รวมรายการ shows it here, locked. */}
+      <div className={`topbar ${programLocked ? "" : "no-program"}`}>
+        {programLocked && (
           <SelectBox label="รายการทั้งหมด" value={program} onChange={setProgram} options={options.programs} locked="ทุกรายการ (หน้านี้แสดงทุกรายการ)" />
-        ) : (
-          <ProgramChecks label="รายการทั้งหมด" value={program} onChange={setProgram} options={options.programs} uncheckAll={DEFAULT_PROGRAM} />
         )}
         <div className="filter-box date-filter" role="group" aria-label="วันเดือนปี">
           <span>วันเดือนปี</span>

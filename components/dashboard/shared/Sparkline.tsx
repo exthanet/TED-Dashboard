@@ -13,11 +13,12 @@ const W = 200;
 const H = 40;
 const PAD = 3;
 
-export function Sparkline({ points, color, format, label }: { points: SparkPoint[]; color: string; format: (v: number) => string; label: string }) {
+/** `fromZero` (default): the axis starts at 0; off for a slow-moving total (followers), so its changes show. */
+export function Sparkline({ points, color, format, label, fromZero = true }: { points: SparkPoint[]; color: string; format: (v: number) => string; label: string; fromZero?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   if (points.length < 2) return null;
   const max = Math.max(...points.map((p) => p.value));
-  const min = Math.min(0, ...points.map((p) => p.value));
+  const min = fromZero ? Math.min(0, ...points.map((p) => p.value)) : Math.min(...points.map((p) => p.value));
   const span = max - min || 1;
   const x = (i: number) => PAD + (i / (points.length - 1)) * (W - PAD * 2);
   const y = (v: number) => H - PAD - ((v - min) / span) * (H - PAD * 2);

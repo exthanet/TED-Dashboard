@@ -1,21 +1,26 @@
 "use client";
 
 import { BadgeDollarSign, LayoutDashboard } from "lucide-react";
+import { ProgramPicker } from "@/components/dashboard/shared/ProgramPicker";
 
 interface SectionTabsProps {
-  activeTab: "overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers";
+  activeTab: "overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers" | "website";
   onTabChange: (tab: "overview" | "revenue" | "affiliate") => void;
   /** Revenue and Affiliate tabs (permission "revenue"). */
   canRevenue?: boolean;
+  /** The รายการ filter, shown first in the bar on pages that use the filters (not on รวมรายการ). */
+  program?: { value: string; onChange: (v: string) => void; options: string[]; uncheckAll?: string } | null;
 }
 
 export function SectionTabs({
   activeTab,
   onTabChange,
   canRevenue = true,
+  program = null,
 }: SectionTabsProps) {
   return (
     <nav className="top-tab-bar" aria-label="Dashboard sections">
+      {program && <ProgramPicker value={program.value} onChange={program.onChange} options={program.options} uncheckAll={program.uncheckAll} />}
       <div className="top-tabs-group scrollbar-hide">
         <button
           type="button"
@@ -88,7 +93,7 @@ export function SectionTabs({
           }}
         >
           <BadgeDollarSign size={16} />
-          <span>Affiliate<span className="tab-label-long"> Program Report</span></span>
+          <span>YouTube Affiliate<span className="tab-label-long"> Report</span></span>
         </button>
           </>
         )}

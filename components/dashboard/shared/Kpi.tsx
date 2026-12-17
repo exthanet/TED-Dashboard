@@ -9,6 +9,8 @@ export function Kpi({
   growth,
   all,
   spark,
+  onOpen,
+  openLabel,
 }: {
   tone: string;
   icon: React.ReactNode;
@@ -21,10 +23,18 @@ export function Kpi({
   all?: React.ReactNode;
   /** A small line chart of the value over the selected dates (Sparkline). */
   spark?: ReactNode;
+  /** Click (or Enter) opens a page, e.g. ผู้ติดตาม; `openLabel` names it for screen readers. */
+  onOpen?: () => void;
+  openLabel?: string;
 }) {
   const hasAll = all !== undefined && all !== null;
   return (
-    <article className={`kpi-card ${tone}`}>
+    <article
+      className={`kpi-card ${tone}${onOpen ? " kpi-link" : ""}`}
+      {...(onOpen
+        ? { role: "button", tabIndex: 0, "aria-label": openLabel, onClick: onOpen, onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen()) }
+        : {})}
+    >
       <div className="kpi-icon">{icon}</div>
       <div>
         <p>{label}</p>

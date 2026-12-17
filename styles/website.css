@@ -1,0 +1,54 @@
+/* เว็บไซต์ (WebsiteSection): sample report as designed, until GA4 / Search Console are connected */
+.website-report { display: grid; gap: 12px; }
+.website-sample {
+  display: flex; align-items: center; gap: 8px; margin: 0;
+  padding: 8px 12px; border-radius: 10px;
+  background: #fff7e6; border: 1px solid #f3d28c; color: #8a5a00; font-size: 13px; font-weight: 600;
+}
+.website-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.website-range { color: #6b7488; font-size: 13px; }
+.website-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.website-kpi { background: #fff; border: 1px solid #e5e9f0; border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.website-kpi-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #1f2533; }
+.website-kpi-label svg { color: #e0262b; }
+.website-kpi b { font-size: 28px; line-height: 1.15; color: #111827; }
+.website-kpi i { font-style: normal; font-size: 12px; font-weight: 700; }
+.website-kpi i.up { color: #138a3e; }
+.website-kpi i.down { color: #d1242a; }
+.website-grid { display: grid; gap: 10px; }
+.website-grid.g2 { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.website-grid.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.website-card { background: #fff; border: 1px solid #e5e9f0; border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.website-card h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; color: #1f2533; }
+.website-card h3 svg { color: #e0262b; }
+.website-card table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.website-card th { text-align: left; color: #6b7488; font-weight: 600; padding: 6px 4px; border-bottom: 1px solid #eef1f6; }
+.website-card td { padding: 6px 4px; border-bottom: 1px solid #f3f5f9; }
+.website-card .num { text-align: right; font-variant-numeric: tabular-nums; }
+.website-card ol { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.website-muted { margin: 0 0 6px; font-size: 12px; color: #6b7488; }
+.website-bar { display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
+.website-bar em { display: block; height: 9px; border-radius: 5px; background: #e0262b; }
+.website-bar.ai em { background: #2563eb; }
+.website-bar b { text-align: right; }
+.website-health { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.website-health div { border: 1px solid #e5e9f0; border-radius: 10px; padding: 8px 4px; display: grid; gap: 2px; }
+.website-health b { font-size: 22px; color: #111827; }
+.website-health span { font-size: 12px; color: #1f2533; }
+.website-health small { font-size: 11px; color: #8a94a6; }
+@media (max-width: 1100px) {
+  .website-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .website-grid.g3 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .website-grid.g2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Sidebar: a menu item that folds its sub-items (Social media) */
+.sidebar nav .sidebar-parent { width: 100%; justify-content: flex-start; border: 0; background: transparent; font: inherit; text-align: left; }
+.sidebar nav .sidebar-parent .sub-chevron { margin-left: auto; width: 15px; transition: transform 0.15s; }
+.sidebar nav .sidebar-parent[aria-expanded="false"] .sub-chevron { transform: rotate(-90deg); }
+.sidebar nav .sidebar-sub { display: grid; gap: 2px; margin: 2px 0 4px 14px; padding-left: 8px; border-left: 1px solid #ffffff1f; }
+.sidebar nav .sidebar-sub a { font-size: 12.5px; padding: 6px 10px; }
+html[data-theme="light"] .sidebar nav .sidebar-sub { border-left-color: #e5e7eb; }
+@media (prefers-reduced-motion: reduce) { .sidebar nav .sidebar-parent .sub-chevron { transition: none; } }

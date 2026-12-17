@@ -2,7 +2,9 @@
 import { useEffect, useState } from "react";
 import { AffiliateSection } from "@/components/dashboard/sections/AffiliateSection";
 import { CompareTable } from "@/components/dashboard/sections/CompareTable";
-import { DashboardFilters } from "@/components/dashboard/sections/DashboardFilters";
+import { DashboardFilters, DEFAULT_PROGRAM } from "@/components/dashboard/sections/DashboardFilters";
+import { WebsiteSection } from "@/components/dashboard/sections/WebsiteSection";
+import { OverviewReachCards } from "@/components/dashboard/sections/OverviewReachCards";
 import { DashboardFooter } from "@/components/dashboard/sections/DashboardFooter";
 import { DashboardSidebar } from "@/components/dashboard/sections/DashboardSidebar";
 import { DataSourceModal } from "@/components/dashboard/sections/DataSourceModal";
@@ -64,7 +66,7 @@ const MOBILE_QUERY = "(max-width: 800px)";
 
 export default function Dashboard() {
   const auth = useAuth();
-  const [activeTab, setActiveTab] = useState<"overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers" | "website">("overview");
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [userManagementOpen, setUserManagementOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -108,6 +110,11 @@ export default function Dashboard() {
   const isAdmin = auth.user?.role === "admin";
   // What this person may see (role + their own switches; lib/auth/permissions.ts).
   const perms = auth.user ? effectivePerms(auth.user.role, auth.user.perms) : { advanced: false, deepDive: false, revenue: false, download: false, monthlyReport: false };
+  // Pages that show the filter bar (and the รายการ picker in the top bar).
+  const filtersShown =
+    activeTab === "overview" || activeTab === "platform" || activeTab === "search" || activeTab === "trending" || activeTab === "programs" ||
+    ((activeTab === "growth" || activeTab === "quality" || activeTab === "thumbnail" || activeTab === "advice") && perms.advanced) ||
+    (activeTab === "youtube" && perms.deepDive);
 
   // "?" links beside section headings point at #help-{topic}: open the help
   // page and scroll to that topic once it is on screen.
@@ -207,13 +214,18 @@ export default function Dashboard() {
           activeTab={activeTab}
           onTabChange={setActiveTab}
           canRevenue={perms.revenue}
+          program={
+            filtersShown && activeTab !== "programs"
+              ? { value: model.filterInputs.program, onChange: model.setProgram, options: model.options.programs, uncheckAll: DEFAULT_PROGRAM }
+              : null
+          }
         />
         <div className="page-tools">
           <ThemeSwitch active={activeTab === "overview"} />
           <CollapseControls />
         </div>
 
-        {(activeTab === "overview" || activeTab === "platform" || activeTab === "search" || activeTab === "trending" || activeTab === "programs" || ((activeTab === "growth" || activeTab === "quality" || activeTab === "thumbnail" || activeTab === "advice") && perms.advanced) || (activeTab === "youtube" && perms.deepDive)) && (
+        {filtersShown && (
             <DashboardFilters
               program={model.filterInputs.program}
               setProgram={model.setProgram}
@@ -308,6 +320,7 @@ export default function Dashboard() {
           <MonthlyReportSection rows={model.rows} program={model.program} latestDate={model.dataLatestDate} isAdmin={isAdmin} userName={auth.user?.name || auth.user?.email || ""} />
         )}
 
+        {activeTab === "website" && <WebsiteSection />}
         {activeTab === "followers" && <FollowersSection rows={model.rows} isAdmin={isAdmin} openSettings={() => setSocialAccountsOpen(true)} />}
 
         {activeTab === "help" && <HelpSection isAdmin={isAdmin || perms.advanced} />}
@@ -377,6 +390,15 @@ export default function Dashboard() {
               setCompareEnd={model.setCompareEnd}
               dataFirstDate={model.dataFirstDate}
               kpiTrend={model.kpiTrend}
+            />
+            <OverviewReachCards
+              startDate={model.startDate}
+              endDate={model.endDate}
+              program={model.program}
+              onOpen={(tab) => {
+                setActiveTab(tab);
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }}
             />
             <ExecutiveInsights insights={model.insights} />
             <RankingSection
