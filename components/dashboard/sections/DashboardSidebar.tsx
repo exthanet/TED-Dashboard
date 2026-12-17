@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { DashboardModel } from "@/hooks/useDashboard";
 import type { User as AuthUser } from "@/lib/auth/types";
 import { isStale, type SyncStatus } from "@/lib/sync/status";
@@ -59,7 +59,7 @@ interface DashboardSidebarProps extends Pick<DashboardModel, "menuOpen" | "setMe
   onLogout?: () => void;
 }
 
-type NavItem = { id: string; label: string; icon: ReactNode; tab?: Tab; adminOnly?: boolean; perm?: Perm; /** A folding item (Social media): its sub-items, hidden at first. */ children?: NavItem[] };
+type NavItem = { id: string; label: string; icon: ReactNode; tab?: Tab; adminOnly?: boolean; perm?: Perm; /** A folding item (Social media): its sub-items, hidden at first. */ children?: NavItem[]; /** A small heading shown above this sub-item (e.g. วิเคราะห์เชิงลึก). */ heading?: string };
 
 const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean }[] = [
   {
@@ -83,23 +83,17 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
           { id: "compare", label: "ผลงานรายเทป", icon: <FileSpreadsheet /> },
           { id: "monthly-report", label: "รายงานรายเดือน", icon: <Presentation />, tab: "monthly", perm: "monthlyReport" },
           { id: "followers", label: "ผู้ติดตาม", icon: <UsersRound />, tab: "followers" },
+          // วิเคราะห์เชิงลึก: analysis pages, each behind its own permission.
+          { id: "platform-report", label: "รายงานรวมแพลตฟอร์ม", icon: <Layers />, tab: "platform", heading: "วิเคราะห์เชิงลึก" },
+          { id: "growth", label: "การเติบโต", icon: <TrendingUp />, tab: "growth", perm: "advanced" },
+          { id: "quality", label: "คุณภาพคลิป", icon: <Gauge />, tab: "quality", perm: "advanced" },
+          { id: "thumbnail", label: "Thumbnail", icon: <Images />, tab: "thumbnail", perm: "advanced" },
+          { id: "youtube", label: "YouTube Deep Dive", icon: <MonitorPlay />, tab: "youtube", perm: "deepDive" },
+          { id: "advice", label: "คำแนะนำ", icon: <ListChecks />, tab: "advice", perm: "advanced" },
         ],
       },
       { id: "website", label: "เว็บไซต์", icon: <Globe2 />, tab: "website" },
       { id: "rating", label: "TV Rating", icon: <Tv /> },
-    ],
-  },
-  {
-    // Advanced mode: analysis pages, admins only while it is being tried out.
-    id: "advanced",
-    label: "วิเคราะห์เชิงลึก",
-    items: [
-      { id: "platform-report", label: "รายงานรวมแพลตฟอร์ม", icon: <Layers />, tab: "platform" },
-      { id: "growth", label: "การเติบโต", icon: <TrendingUp />, tab: "growth", perm: "advanced" },
-      { id: "quality", label: "คุณภาพคลิป", icon: <Gauge />, tab: "quality", perm: "advanced" },
-      { id: "thumbnail", label: "Thumbnail", icon: <Images />, tab: "thumbnail", perm: "advanced" },
-      { id: "youtube", label: "YouTube Deep Dive", icon: <MonitorPlay />, tab: "youtube", perm: "deepDive" },
-      { id: "advice", label: "คำแนะนำ", icon: <ListChecks />, tab: "advice", perm: "advanced" },
     ],
   },
   {
@@ -356,7 +350,20 @@ export function DashboardSidebar({
                           {item.label}
                           <ChevronDown className="sub-chevron" />
                         </a>
-                        {subOpen(item) && <div className="sidebar-sub">{item.children.filter(allowed).map(link)}</div>}
+                        {subOpen(item) && (
+                          <div className="sidebar-sub">
+                            {item.children.filter(allowed).map((c) =>
+                              c.heading ? (
+                                <Fragment key={c.id}>
+                                  <span className="sidebar-sub-head">{c.heading}</span>
+                                  {link(c)}
+                                </Fragment>
+                              ) : (
+                                link(c)
+                              ),
+                            )}
+                          </div>
+                        )}
                       </div>
                     ) : (
                       link(item)

@@ -52,3 +52,18 @@
 .sidebar nav .sidebar-sub a { font-size: 12.5px; padding: 6px 10px; }
 html[data-theme="light"] .sidebar nav .sidebar-sub { border-left-color: #e5e7eb; }
 @media (prefers-reduced-motion: reduce) { .sidebar nav .sidebar-parent .sub-chevron { transition: none; } }
+.sidebar nav .sidebar-sub-head { display: block; margin: 8px 0 2px 10px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.02em; color: #8f8f8f; }
+html[data-theme="light"] .sidebar nav .sidebar-sub-head { color: #6b7280; }
+
+/* Where each card's numbers come from */
+.website-src { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.website-src-tag { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; line-height: 1.5; }
+.website-src-tag.ga4 { color: #b45309; border-color: #fcd9a8; background: #fff7ed; }
+.website-src-tag.gsc { color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
+.website-src-tag.ahrefs { color: #c2410c; border-color: #fed7aa; background: #fff7ed; }
+.website-src-tag.pagespeed { color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
+.website-src-tag.uptime { color: #475569; border-color: #e2e8f0; background: #f8fafc; }
+.website-kpi-label { width: 100%; flex-wrap: wrap; }
+.website-card h3 { flex-wrap: wrap; }
+.website-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.website-dates .date-filter { min-width: min(100%, 420px); }
