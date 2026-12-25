@@ -407,6 +407,7 @@ export default function Dashboard() {
               setCompareEnd={model.setCompareEnd}
               dataFirstDate={model.dataFirstDate}
               kpiTrend={model.kpiTrend}
+              onOpenPlatform={setPlatformReport}
               onOpenTv={() => {
                 setActiveTab("tv");
                 window.scrollTo({ top: 0, behavior: "instant" });

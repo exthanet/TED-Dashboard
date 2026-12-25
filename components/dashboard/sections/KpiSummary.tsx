@@ -33,7 +33,8 @@ export function KpiSummary({
   dataFirstDate,
   kpiTrend,
   onOpenTv,
-}: { /** The TV cards open the TV Rating page. */ onOpenTv?: () => void } & Pick<
+  onOpenPlatform,
+}: { /** The TV cards open the TV Rating page. */ onOpenTv?: () => void; /** The digital card opens a platform's report, the popup of the Cross Platform card. */ onOpenPlatform?: (platform: string) => void } & Pick<
   DashboardModel,
   | "tvMode"
   | "performanceFiltered"
@@ -60,6 +61,8 @@ export function KpiSummary({
   const spark = (points: typeof kpiTrend.total, color: string, label: string, fmt: (v: number) => string = compact) => (
     <Sparkline points={points} color={color} label={`${label} ${per}`} format={fmt} />
   );
+  // The card itself opens the platform with the most views; the popup has a picker for the others.
+  const topPlatform = [...(metrics.digitalViewsByPlatform || [])].sort((a, b) => b.total - a.total)[0]?.name;
   const compareText = comparePeriod ? `เทียบกับ${modeLabel} ${rangeText}` : "";
   // Only render a badge when there is a previous value to compare with.
   const badge = (value: number | null | undefined, label?: string) =>
@@ -126,15 +129,17 @@ export function KpiSummary({
           tone="plain"
           all={all && compact(all.views)}
           icon={<Activity />}
-          label={tvMode ? "TV Audience ตามช่วงเวลา" : "ยอดวิว Digital"}
+          label={tvMode ? "TV Audience ตามช่วงเวลา" : "Digital Platform"}
+          onOpen={!tvMode && onOpenPlatform && topPlatform ? () => onOpenPlatform(topPlatform) : undefined}
+          openLabel="ดูรายงานแพลตฟอร์ม"
           value={compact(metrics.views)}
-          spark={spark(kpiTrend.views, "#2563eb", tvMode ? "TV Audience" : "ยอดวิว Digital")}
+          spark={spark(kpiTrend.views, "#2563eb", tvMode ? "TV Audience" : "Digital Platform")}
           detail={
             tvMode ? (
               `ONE31 + GMM25 · เฉลี่ย ${compact(metrics.avgDaily)} คน/วัน`
             ) : metrics.digitalViewsByPlatform?.length ? (
               <>
-                <SplitBar parts={metrics.digitalViewsByPlatform.map((x) => ({ ...x, color: PLATFORM_COLORS[x.name] || "#9ca3af" }))} short />
+                <SplitBar parts={metrics.digitalViewsByPlatform.map((x) => ({ ...x, color: PLATFORM_COLORS[x.name] || "#9ca3af" }))} short onPick={onOpenPlatform} />
                 <span className="kpi-note">
                   เฉลี่ย {compact(metrics.avgDaily)} วิว/วัน · {num(performanceFiltered.length)} คอนเทนต์
                 </span>
@@ -240,7 +245,7 @@ const TV_COLOR = "#f59e0b";
 const SHORT: Record<string, string> = { Facebook: "FB", TikTok: "TT", YouTube: "YT", Instagram: "IG" };
 
 /** One thin bar split by share, with a legend: dot, name, number. */
-function SplitBar({ parts, short, whole }: { parts: { name: string; total: number; color: string }[]; short?: boolean; whole?: boolean }) {
+function SplitBar({ parts, short, whole, onPick }: { parts: { name: string; total: number; color: string }[]; short?: boolean; whole?: boolean; /** Each name is a button (inside a card that is one too: its clicks stay its own). */ onPick?: (name: string) => void }) {
   const sum = parts.reduce((a, p) => a + (p.total || 0), 0);
   if (!sum) return null;
   return (
@@ -251,12 +256,30 @@ function SplitBar({ parts, short, whole }: { parts: { name: string; total: numbe
         ))}
       </span>
       <span className="kpi-split-legend">
-        {parts.map((p) => (
-          <span key={p.name}>
-            <i style={{ background: p.color }} />
-            {short ? SHORT[p.name] || p.name : p.name} <b>{whole ? num(p.total) : compact(p.total)}</b>
-          </span>
-        ))}
+        {parts.map((p) => {
+          const body = (
+            <>
+              <i style={{ background: p.color }} />
+              {short ? SHORT[p.name] || p.name : p.name} <b>{whole ? num(p.total) : compact(p.total)}</b>
+            </>
+          );
+          return onPick ? (
+            <button
+              key={p.name}
+              type="button"
+              title={`ดูรายงาน ${p.name}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onPick(p.name);
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {body}
+            </button>
+          ) : (
+            <span key={p.name}>{body}</span>
+          );
+        })}
       </span>
     </span>
   );

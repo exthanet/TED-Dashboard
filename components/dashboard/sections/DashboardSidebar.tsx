@@ -27,6 +27,8 @@ import {
   ListChecks,
   ListOrdered,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Settings,
   Sparkles,
@@ -113,6 +115,40 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
 ];
 const SECTION_IDS = GROUPS[0].items.flatMap((i) => i.children || [i]).filter((i) => !i.tab).map((i) => i.id).filter((id) => id !== "overview");
 const GROUP_KEY = "sidebar-groups";
+const SLIM_KEY = "sidebar-slim";
+
+/** The menu as a narrow strip of icons (remembered per viewer). Phones keep the full drawer. */
+function useSlimMenu(): [boolean, () => void] {
+  const [slim, setSlim] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    try {
+      setSlim(localStorage.getItem(SLIM_KEY) === "1");
+    } catch {
+      /* storage unavailable: full menu */
+    }
+    const wide = window.matchMedia("(min-width: 801px)");
+    const read = () => setDesktop(wide.matches);
+    read();
+    wide.addEventListener("change", read);
+    return () => wide.removeEventListener("change", read);
+  }, []);
+  const on = slim && desktop;
+  // On <html>, so the page beside the menu can take the room (styles/sidebar.css).
+  useEffect(() => {
+    document.documentElement.classList.toggle("menu-slim", on);
+    return () => document.documentElement.classList.remove("menu-slim");
+  }, [on]);
+  const toggle = () => {
+    try {
+      localStorage.setItem(SLIM_KEY, slim ? "0" : "1");
+    } catch {
+      /* ignore */
+    }
+    setSlim(!slim);
+  };
+  return [on, toggle];
+}
 
 const thTime = (iso: string) =>
   new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -168,6 +204,7 @@ export function DashboardSidebar({
   const isAdmin = currentUser?.role === "admin";
   const allowed = (item: NavItem): boolean =>
     (!item.adminOnly || isAdmin) && (!item.perm || can(currentUser, item.perm)) && (!item.children || item.children.some(allowed));
+  const [slim, toggleSlim] = useSlimMenu();
   const [section, setSection] = useState("overview");
   // The section picked in the menu stays highlighted until the person scrolls
   // themselves: side-by-side sections share a top, and the smooth scroll passes others.
@@ -289,20 +326,22 @@ export function DashboardSidebar({
   const isActive = (item: NavItem): boolean =>
     item.tab ? activeTab === item.tab : activeTab === "overview" && section === item.id;
   // Folding items (ภาพรวม) start closed; they open by a click (remembered with the groups).
-  const subOpen = (item: NavItem) => collapsed[`sub:${item.id}`] === false;
+  const subOpen = (item: NavItem) => !slim && collapsed[`sub:${item.id}`] === false;
   const link = (item: NavItem, active = isActive(item)) => (
     <a
       key={item.id}
       href={item.tab ? undefined : `#${item.id}`}
       className={active ? "active" : ""}
       onClick={(e) => {
-        if (item.children && !subOpen(item)) toggleGroup(`sub:${item.id}`, true);
+        if (!slim && item.children && !subOpen(item)) toggleGroup(`sub:${item.id}`, true);
         go(item, e);
       }}
       role={item.tab ? "button" : undefined}
+      title={slim ? item.label : undefined}
+      aria-label={slim ? item.label : undefined}
     >
       {item.icon}
-      {item.label}
+      {!slim && item.label}
     </a>
   );
   const run = (fn?: () => void) => () => {
@@ -327,6 +366,9 @@ export function DashboardSidebar({
             <img className="brand-logo light" src="/brand/tero-digital.png" alt="" />
             <span className="brand-sub">{BRAND.productShort}</span>
           </h1>
+          <button type="button" className="sidebar-slim" onClick={toggleSlim} aria-expanded={!slim} aria-label={slim ? "ขยายเมนู" : "ย่อเมนู"} title={slim ? "ขยายเมนู" : "ย่อเมนู"}>
+            {slim ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </button>
         </div>
 
         <div className="sidebar-scroll">
@@ -336,7 +378,7 @@ export function DashboardSidebar({
                 {g.label}
                 <ChevronDown className={collapsed[g.id] ? "folded" : ""} />
               </button>
-              {!collapsed[g.id] && (
+              {(slim || !collapsed[g.id]) && (
                 <nav>
                   {g.items.filter(allowed).map((item) =>
                     item.children ? (
@@ -380,13 +422,13 @@ export function DashboardSidebar({
 
         <div className="sidebar-foot">
           {isAdmin ? (
-            <button type="button" className={`sidebar-sync ${badge.tone}`} onClick={run(openSyncStatus)} title="เปิดสถานะการ Sync">
+            <button type="button" className={`sidebar-sync ${badge.tone}`} onClick={run(openSyncStatus)} title={slim ? badge.text : "เปิดสถานะการ Sync"}>
               <i />
               <span>{badge.text}</span>
             </button>
           ) : (
             // Everyone else: the latest sync at a glance, without the details.
-            <div className={`sidebar-sync sidebar-sync-static ${badge.tone}`} title="สถานะการอัปเดตข้อมูลล่าสุด">
+            <div className={`sidebar-sync sidebar-sync-static ${badge.tone}`} title={slim ? badge.text : "สถานะการอัปเดตข้อมูลล่าสุด"}>
               <i />
               <span>{badge.text}</span>
             </div>
@@ -394,7 +436,7 @@ export function DashboardSidebar({
 
           {isAdmin && (
             <div className="sidebar-pop-wrap" ref={toolsRef}>
-              <button type="button" className="sidebar-foot-btn" onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen}>
+              <button type="button" className="sidebar-foot-btn" title={slim ? "เครื่องมือ admin" : undefined} onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen}>
                 <Settings />
                 <span>เครื่องมือ admin</span>
                 <ChevronUp className={toolsOpen ? "" : "folded"} />
@@ -442,7 +484,7 @@ export function DashboardSidebar({
 
           {currentUser && (
             <div className="sidebar-pop-wrap" ref={accountRef}>
-              <button type="button" className="sidebar-account" onClick={() => setAccountOpen((v) => !v)} aria-expanded={accountOpen}>
+              <button type="button" className="sidebar-account" title={slim ? currentUser.name : undefined} onClick={() => setAccountOpen((v) => !v)} aria-expanded={accountOpen}>
                 <span className="sidebar-user-avatar">
                   {currentUser.name ? currentUser.name.charAt(0).toUpperCase() : <UserIcon size={16} />}
                 </span>

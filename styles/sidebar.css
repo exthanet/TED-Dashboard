@@ -249,3 +249,52 @@ html[data-theme="light"] .brand-logo.light { display: block; }
 .brand h1 .brand-sub {
   font-size: 13.2px;
 }
+
+/* ย่อ/ขยาย: the button beside the logo, and the menu as a 64px strip of icons (html.menu-slim, desktop only). */
+.sidebar .brand {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sidebar-slim {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.sidebar-slim svg { width: 18px; }
+.sidebar-slim:hover { opacity: 1; background: #ffffff14; }
+html[data-theme="light"] .sidebar-slim:hover { background: #0000000d; }
+@media (max-width: 800px) {
+  .sidebar-slim { display: none; }
+}
+@media (min-width: 801px) {
+  .menu-slim .sidebar { width: 64px; }
+  .menu-slim .workspace { margin-left: 64px; }
+  .menu-slim .sidebar .brand { justify-content: center; padding: 0 0 8px; }
+  .menu-slim .sidebar .brand h1,
+  .menu-slim .sidebar-group-head,
+  .menu-slim .sidebar nav .sidebar-fold,
+  .menu-slim .sidebar-sync span,
+  .menu-slim .sidebar-foot-btn span,
+  .menu-slim .sidebar-foot-btn > svg:last-child,
+  .menu-slim .sidebar-account-meta,
+  .menu-slim .sidebar-account > svg:last-child { display: none; }
+  .menu-slim .sidebar-scroll { margin-right: 0; padding-right: 0; scrollbar-width: none; }
+  .menu-slim .sidebar-group + .sidebar-group { padding-top: 8px; border-top: 1px solid #ffffff1a; }
+  html[data-theme="light"].menu-slim .sidebar-group + .sidebar-group { border-top-color: #e5e7eb; }
+  .menu-slim .sidebar nav a { justify-content: center; padding: 10px 0; }
+  .menu-slim .sidebar-sync { justify-content: center; padding: 8px 0; }
+  .menu-slim .sidebar-foot-btn,
+  .menu-slim .sidebar-account { justify-content: center; padding: 8px 0; }
+  .menu-slim .sidebar-account { padding: 5px 0; }
+  .menu-slim .sidebar-pop { right: auto; width: 220px; }
+}
