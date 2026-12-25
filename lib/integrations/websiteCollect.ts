@@ -13,6 +13,10 @@ export interface WebsiteConfig {
   ga4Property?: string;
   /** Search Console property: "https://example.com/" or "sc-domain:example.com". */
   gscSite?: string;
+  /** The whole site belongs to this dashboard program (hitzthailand.com → Hitzradio); it has no news articles. */
+  program?: string;
+  /** true = visits from EXCLUDED_COUNTRIES are real people here and count (HITZ: 84–86% engaged). */
+  allCountries?: boolean;
 }
 
 type Fetcher = typeof fetch;
@@ -95,7 +99,7 @@ export const AI_SOURCE = /chatgpt|openai|perplexity|gemini|bard|copilot|claude|a
 
 /** "/news/xyz" → "news"; "/" → "หน้าแรก". The first path segment stands for the content type. */
 export function contentType(path: string): string {
-  const seg = decodeURIComponent(String(path || "/").split("?")[0]).split("/").filter(Boolean)[0];
+  const seg = decoded(String(path || "/").split("?")[0]).split("/").filter(Boolean)[0];
   return seg ? seg.toLowerCase() : "หน้าแรก";
 }
 
@@ -105,6 +109,8 @@ export const WEBSITE_PROGRAMS: { program: string; path: RegExp; query: RegExp }[
   { program: "เงินทองของจริง", path: /^\/money-?guru(\/|$)/i, query: /เงิน\s*ทอง\s*ของ\s*จริง|money\s*guru/i },
   { program: "Kidsfun", path: /^\/kids-?fun(\/|$)/i, query: /kids\s*fun|คิด\s*ฝัน/i },
 ];
+/** Programs with a website of their own (WebsiteConfig.program). */
+export const OWN_SITE_PROGRAMS = ["Hitzradio"];
 /** Not a program: the company's own pages and name. */
 export const WEBSITE_BRAND = "TERO Digital (แบรนด์)";
 const BRAND_QUERY = /tero|เทโร/i;
@@ -208,22 +214,23 @@ async function gscQuery(fetcher: Fetcher, token: string, site: string, body: Rec
 /** Totals and lists of one date range. */
 export async function collectRange(site: WebsiteConfig, from: string, to: string, tokens: { ga?: string; gsc?: string }, fetcher: Fetcher = fetch, top = 20): Promise<WebsiteRange> {
   const out: WebsiteRange = { from, to };
+  const people = site.allCountries ? undefined : PEOPLE;
   const dateRanges = [{ startDate: from, endDate: to }];
   if (site.ga4Property && tokens.ga) {
     const p = site.ga4Property;
     const [raw, tot, ch, pages, src] = await Promise.all([
       gaReport(fetcher, tokens.ga, p, { dateRanges, metrics: [{ name: "screenPageViews" }, { name: "sessions" }] }),
-      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: PEOPLE, metrics: [{ name: "screenPageViews" }, { name: "sessions" }, { name: "totalUsers" }, { name: "newUsers" }, { name: "engagementRate" }] }),
-      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: PEOPLE, dimensions: [{ name: "sessionDefaultChannelGroup" }], metrics: [{ name: "sessions" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 12 }),
+      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: people, metrics: [{ name: "screenPageViews" }, { name: "sessions" }, { name: "totalUsers" }, { name: "newUsers" }, { name: "engagementRate" }] }),
+      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: people, dimensions: [{ name: "sessionDefaultChannelGroup" }], metrics: [{ name: "sessions" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 12 }),
       gaReport(fetcher, tokens.ga, p, {
         dateRanges,
-        dimensionFilter: PEOPLE,
+        dimensionFilter: people,
         dimensions: [{ name: "pagePath" }, { name: "pageTitle" }],
         metrics: [{ name: "screenPageViews" }, { name: "totalUsers" }, { name: "userEngagementDuration" }],
         orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }],
         limit: 10000,
       }),
-      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: PEOPLE, dimensions: [{ name: "sessionSource" }], metrics: [{ name: "sessions" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 1000 }),
+      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: people, dimensions: [{ name: "sessionSource" }], metrics: [{ name: "sessions" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 1000 }),
     ]);
     const t = tot[0]?.m || [];
     const types = new Map<string, number>();
@@ -242,7 +249,7 @@ export async function collectRange(site: WebsiteConfig, from: string, to: string
       types: [...types].map(([name, views]) => ({ name, views })).sort((a, b) => b.views - a.views).slice(0, 8),
       topPages: pages.slice(0, top).map((r) => ({ path: r.d[0], title: r.d[1], views: r.m[0], users: r.m[1], avgSeconds: r.m[1] ? r.m[2] / r.m[1] : 0, source: "" })),
       aiSources: ai.map((r) => ({ source: r.d[0], sessions: r.m[0] })).slice(0, 8),
-      articles: articleSections(pages.map((r) => ({ path: r.d[0], title: r.d[1], views: r.m[0], users: r.m[1], seconds: r.m[2] }))),
+      articles: site.program ? [] : articleSections(pages.map((r) => ({ path: r.d[0], title: r.d[1], views: r.m[0], users: r.m[1], seconds: r.m[2] }))),
     };
   }
   if (site.gscSite && tokens.gsc) {
@@ -251,13 +258,14 @@ export async function collectRange(site: WebsiteConfig, from: string, to: string
       gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, rowLimit: 1 }),
       gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, dimensions: ["query"], rowLimit: top }),
       gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, dimensions: ["page"], rowLimit: top }),
-      gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, dimensions: ["query", "page"], rowLimit: 25000 }),
+      gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, dimensions: site.program ? ["query"] : ["query", "page"], rowLimit: 25000 }),
     ]);
+    // A site of one program is read per keyword, so impressions are Search Console's own (per page, one search counts once per page shown).
     // One keyword can lead to several pages: add up per (program, keyword); position weighted by impressions.
     const byKey = new Map<string, { program: string; query: string; clicks: number; impressions: number; posSum: number }>();
     for (const r of qp) {
       const query = r.keys?.[0] || "";
-      const program = websiteProgram(r.keys?.[1] || "", query);
+      const program = site.program || websiteProgram(r.keys?.[1] || "", query);
       if (!program) continue;
       const k = `${program}\u0000${query}`;
       const x = byKey.get(k) || { program, query, clicks: 0, impressions: 0, posSum: 0 };
@@ -295,13 +303,14 @@ export async function collectRange(site: WebsiteConfig, from: string, to: string
 /** Every day from `from` to `to`: views, sessions, AI sessions (GA4); clicks, impressions (Search Console). */
 export async function collectDaily(site: WebsiteConfig, from: string, to: string, tokens: { ga?: string; gsc?: string }, fetcher: Fetcher = fetch): Promise<WebsiteDay[]> {
   const days = new Map<string, WebsiteDay>();
+  const people = site.allCountries ? undefined : PEOPLE;
   const at = (d: string) => days.get(d) || (days.set(d, { date: d }), days.get(d)!);
   if (site.ga4Property && tokens.ga) {
     const dateRanges = [{ startDate: from, endDate: to }];
     const [raw, rows, src] = await Promise.all([
       gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensions: [{ name: "date" }], metrics: [{ name: "screenPageViews" }, { name: "sessions" }], limit: 1000 }),
-      gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensionFilter: PEOPLE, dimensions: [{ name: "date" }], metrics: [{ name: "screenPageViews" }, { name: "sessions" }], limit: 1000 }),
-      gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensionFilter: PEOPLE, dimensions: [{ name: "date" }, { name: "sessionSource" }], metrics: [{ name: "sessions" }], limit: 100000 }),
+      gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensionFilter: people, dimensions: [{ name: "date" }], metrics: [{ name: "screenPageViews" }, { name: "sessions" }], limit: 1000 }),
+      gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensionFilter: people, dimensions: [{ name: "date" }, { name: "sessionSource" }], metrics: [{ name: "sessions" }], limit: 100000 }),
     ]);
     // A day with bots only still counts: 0 people.
     for (const r of raw) Object.assign(at(day(r.d[0])), { views: 0, sessions: 0, aiSessions: 0, rawViews: r.m[0], rawSessions: r.m[1] });

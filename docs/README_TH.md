@@ -57,4 +57,4 @@ KPI ใช้แถว `Total` จากไฟล์ต้นฉบับ ส่
 - เว็บที่ดึงไม่สำเร็จจะใช้ข้อมูลเดิมต่อ และ sync ส่วนอื่นไม่หยุด
 - ตัวเลข GA4 ไม่รวมประเทศใน `EXCLUDED_COUNTRIES` (`lib/integrations/websiteCollect.ts`) เพราะเป็นบอท ยอดดิบเก็บไว้ใน `rawViews` / `rawSessions`
 - Site health / SEO / AEO: sync อ่านจาก Ahrefs API สัปดาห์ละครั้งต่อเว็บ (ราว 300 units) เมื่อมี GitHub Secret `AHREFS_API_KEY` แล้วเก็บใน `websiteStats/ahrefs-{id}` ถ้ายังไม่มี key ส่วนนี้จะไม่แสดง
-- เพิ่มเว็บ: ให้สิทธิ์อ่าน GA4 และ Search Console กับ service account ของ sync แล้วรัน `scripts/website-stats.mjs --config=... --setup --write` · ห้ามใส่เลข GA4 property ใน repo
+- เพิ่มเว็บ: ให้สิทธิ์อ่าน GA4 และ Search Console กับ service account ของ sync แล้วรัน `scripts/website-stats.mjs --config=... --setup --write` · เว็บที่เป็นของรายการเดียวใส่ `program` (เช่น Hitzradio) · เว็บที่คนเข้าจากสิงคโปร์/จีนเป็นคนจริงใส่ `allCountries: true` · ห้ามใส่เลข GA4 property ใน repo

@@ -84,6 +84,7 @@ export async function collectSite(site: WebsiteConfig, today: string, tokens: We
   const daily = await collectDaily(site, add(presets.year[0], -366), last, tokens, fetcher);
   // An empty answer is a broken connection, not a website without visitors: keep the old numbers.
   if (site.ga4Property && !ranges["28"].cur.ga?.rawViews) throw new Error("GA4 ไม่มีข้อมูล 28 วันล่าสุด");
+  if (!site.ga4Property && site.gscSite && !ranges["year"].cur.gsc?.impressions) throw new Error("Search Console ไม่มีข้อมูล");
   return { id: site.id, name: site.name, last, generatedAt: new Date().toISOString(), daily, ranges, keywords };
 }
 

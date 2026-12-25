@@ -25,7 +25,11 @@ export async function loadWebsiteDaily(): Promise<WebsiteDaily[]> {
   try {
     const snap = await getDoc(doc(db, "websiteStats", "daily"));
     const sites = (snap.data()?.sites || []) as { id: string; name: string; last: string; generatedAt: string; json: string }[];
-    if (sites.length) return sites.map(({ json, ...s }) => ({ ...s, daily: JSON.parse(json) as WebsiteDay[] }));
+    if (sites.length) {
+      const saved: WebsiteDaily[] = sites.map(({ json, ...s }) => ({ ...s, daily: JSON.parse(json) as WebsiteDay[] }));
+      // npm run dev also shows sites that are only in the local file, to look at them before they are saved.
+      return [...saved, ...(await localSites()).filter((l) => !saved.some((s) => s.id === l.id))];
+    }
   } catch (e) {
     failed = e;
   }

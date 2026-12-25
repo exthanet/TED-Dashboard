@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { decodeFields, encodeFields } from "../lib/integrations/firestoreRest.ts";
-import { articleSections, headline } from "../lib/integrations/websiteCollect.ts";
+import { articleSections, contentType, headline } from "../lib/integrations/websiteCollect.ts";
 import { collectSite, keywordsByProgram, presetRanges, safeMessage, syncWebsites } from "../lib/integrations/websiteStore.ts";
 
 const PROPERTY = "000000001";
@@ -112,4 +112,21 @@ test("every keyword is kept by program in its own document, and never outgrows i
   const db = fakeDb({ "syncSecrets/websites": { sites: [site("a")] } });
   await syncWebsites(db, "2026-12-25", tokens, fetcher);
   assert.deepEqual(JSON.parse(db.docs["websiteStats/keywords-a-year"].json), s.keywords.year);
+});
+
+test("a site of one program: every keyword is that program's, no news; works before GA4 is connected", async () => {
+  const s = await collectSite({ id: "h", name: "h.example", gscSite: "sc-domain:h.example", program: "Hitzradio" }, "2026-12-25", tokens, fetcher);
+  assert.deepEqual(Object.keys(s.keywords["28"]), ["Hitzradio"]);
+  assert.equal(s.ranges["28"].cur.ga, undefined);
+  assert.equal(s.daily.some((d) => d.rawViews !== undefined), false);
+  const withGa = await collectSite({ ...site("h"), program: "Hitzradio" }, "2026-12-25", tokens, fetcher);
+  assert.deepEqual(withGa.ranges["28"].cur.ga.articles, []);
+  const empty = async () => ({ ok: true, status: 200, json: async () => ({}) });
+  await assert.rejects(collectSite({ id: "h", name: "h", gscSite: "sc-domain:h.example" }, "2026-12-25", tokens, empty));
+});
+
+test("a site can count every country; a broken address does not stop the reading", async () => {
+  const s = await collectSite({ ...site("h"), allCountries: true }, "2026-12-25", tokens, fetcher);
+  assert.equal(s.ranges["28"].cur.ga.sessions, s.ranges["28"].cur.ga.rawSessions);
+  assert.equal(contentType("/a%E0%/x"), "a%e0%");
 });

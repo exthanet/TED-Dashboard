@@ -10,7 +10,7 @@ import { DateRangePicker } from "@/components/dashboard/shared/DateRangePicker";
 import { LogoPicker, type LogoPickerItem } from "@/components/dashboard/shared/LogoPicker";
 import { Sparkline } from "@/components/dashboard/shared/Sparkline";
 import { compact, num } from "@/lib/dashboard/format";
-import { EXCLUDED_COUNTRIES, leastViewed, mostViewed, WEBSITE_BRAND, WEBSITE_PROGRAMS, type WebsiteDay, type WebsiteRange } from "@/lib/integrations/websiteCollect";
+import { EXCLUDED_COUNTRIES, leastViewed, mostViewed, OWN_SITE_PROGRAMS, WEBSITE_BRAND, WEBSITE_PROGRAMS, type WebsiteDay, type WebsiteRange } from "@/lib/integrations/websiteCollect";
 import { programLogo } from "@/components/dashboard/shared/ProgramPicker";
 import { programList } from "@/lib/dashboard/programFilter";
 import { loadWebsiteDaily, loadWebsiteKeywords, loadWebsiteRanges, type WebsiteDaily } from "@/lib/websiteData";
@@ -107,7 +107,7 @@ const pathOnly = (u: string) => {
 
 /** Keyword tabs: every program, each program with a website section, then the company's own name. */
 const KW_ALL = "ทุกรายการ";
-const KW_TABS = [KW_ALL, ...WEBSITE_PROGRAMS.map((p) => p.program), WEBSITE_BRAND];
+const KW_TABS = [KW_ALL, ...WEBSITE_PROGRAMS.map((p) => p.program), ...OWN_SITE_PROGRAMS, WEBSITE_BRAND];
 type KwSort = "clicks" | "impressions" | "position";
 /** First click on a column: most clicks / most impressions / best rank (1 = top of Google). */
 const KW_FIRST: Record<KwSort, "asc" | "desc"> = { clicks: "desc", impressions: "desc", position: "asc" };
@@ -133,10 +133,13 @@ function tabFromFilter(program?: string): string {
   return hits.length === 1 ? hits[0] : KW_ALL;
 }
 
+const hasGa = (s: Site) => s.daily.some((d) => d.rawViews !== undefined);
+
 export function WebsiteSection({ program }: { program?: string }) {
   const { sites, failed } = useWebsites();
   const [kwTab, setKwTab] = useState(() => tabFromFilter(program));
-  useEffect(() => setKwTab(tabFromFilter(program)), [program]);
+  const [site, setSite] = useState("all");
+  useEffect(() => setKwTab(tabFromFilter(program)), [program, site]);
   const [kwSort, setKwSort] = useState<KwSort>("clicks");
   const [kwDir, setKwDir] = useState<"asc" | "desc">("desc");
   const sortKw = (c: KwSort) => {
@@ -148,7 +151,6 @@ export function WebsiteSection({ program }: { program?: string }) {
   };
   const [kwPage, setKwPage] = useState(1);
   const [kwSize, setKwSize] = useState(10);
-  const [site, setSite] = useState("all");
   const [newsOrder, setNewsOrder] = useState<"top" | "bottom">("top");
   const [newsTab, setNewsTab] = useState(NEWS_ALL);
   const last = useMemo(() => {
@@ -165,9 +167,14 @@ export function WebsiteSection({ program }: { program?: string }) {
   // "ทุกเว็บ" adds the sites up.
   const items: LogoPickerItem[] = [
     { id: "all", label: "ทุกเว็บ", sub: `${sites?.length || 0} เว็บไซต์ที่เชื่อมแล้ว`, logo: <b>ALL</b>, color: "#64748b" },
-    ...(sites || []).map((s) => ({ id: s.id, label: s.name, sub: "GA4 + Search Console", logo: <b>{s.name.slice(0, 2).toUpperCase()}</b>, color: "#e0262b" })),
+    ...(sites || []).map((s) => ({ id: s.id, label: s.name, sub: hasGa(s) ? "GA4 + Search Console" : "Search Console", logo: <b>{s.name.slice(0, 2).toUpperCase()}</b>, color: "#e0262b" })),
   ];
   const chosen = useMemo(() => (sites || []).filter((s) => site === "all" || s.id === site), [sites, site]);
+  // Sites whose GA4 is not connected: said on the page, never shown as 0.
+  const noGa = chosen.filter((s) => !hasGa(s));
+  /** Sites whose GA4 numbers leave out the bot countries. */
+  const filtered = chosen.filter((s) => s.daily.some((d) => d.rawSessions !== d.sessions));
+  const gaShown = noGa.length < chosen.length;
   // A preset range: its own totals and lists. A custom range: totals summed from the days, lists of 28 days.
   const listKey = rangeId === "custom" ? "28" : rangeId;
   // Every keyword of the range, read when the range is shown.
@@ -216,9 +223,9 @@ export function WebsiteSection({ program }: { program?: string }) {
   const typeTotal = sum(cur, (r) => r.ga?.views || 0);
   const typeRows: [string, number][] = types.slice(0, 6).map(([k, v]) => [k, typeTotal ? (v / typeTotal) * 100 : 0]);
   // Keywords by program (Search Console keyword → the page it led to → the program of that page).
-  const programTotals = KW_TABS.slice(1).map((p) => {
+  const programTotals = KW_TABS.slice(1).flatMap((p) => {
     const t = cur.flatMap((r) => r.gsc?.programTotals || []).filter((x) => x.program === p);
-    return { program: p, keywords: t.reduce((a, x) => a + x.keywords, 0), clicks: t.reduce((a, x) => a + x.clicks, 0) };
+    return t.length ? [{ program: p, keywords: t.reduce((a, x) => a + x.keywords, 0), clicks: t.reduce((a, x) => a + x.clicks, 0) }] : [];
   });
   const keywords = (kwReady ? kwLoaded.rows : [])
     .filter((k) => (kwTab === KW_ALL ? k.program !== WEBSITE_BRAND : k.program === kwTab))
@@ -226,8 +233,8 @@ export function WebsiteSection({ program }: { program?: string }) {
   const kwPages = Math.max(1, Math.ceil(keywords.length / kwSize));
   const kwAt = Math.min(kwPage, kwPages);
   const keywordRows = keywords.slice((kwAt - 1) * kwSize, kwAt * kwSize);
-  const pageRows = cur
-    .flatMap((r) => r.ga?.topPages || [])
+  const pageRows = chosen
+    .flatMap((s) => (s.ranges[listKey]?.cur.ga?.topPages || []).map((p) => ({ ...p, host: s.name })))
     .sort((a, b) => b.views - a.views)
     .slice(0, 6);
   // หัวข้อข่าว: articles only, most or least viewed, per section of the site.
@@ -257,7 +264,7 @@ export function WebsiteSection({ program }: { program?: string }) {
     <section className="panel full website-report" id="website">
       <p className="website-sample real">
         <Sparkles size={15} /> ข้อมูลถึง {thDay(lastDay)}
-        {gscLast ? ` (Search Console ถึง ${thDay(gscLast)})` : ""} · อัปเดตทุกเช้า · ตัวเลข GA4 ไม่รวมคนเข้าจาก{BOTS} ซึ่งเกือบทั้งหมดเป็นบอท มียอดดิบกำกับไว้ · วันล่าสุดอาจเพิ่มขึ้นอีกเล็กน้อยในวันถัดไป
+        {gscLast ? ` (Search Console ถึง ${thDay(gscLast)})` : ""} · อัปเดตทุกเช้า{filtered.length ? ` · ตัวเลข GA4 ของ ${filtered.map((s) => s.name).join(", ")} ไม่รวมคนเข้าจาก${BOTS} ซึ่งเกือบทั้งหมดเป็นบอท มียอดดิบกำกับไว้` : ""} · วันล่าสุดอาจเพิ่มขึ้นอีกเล็กน้อยในวันถัดไป
       </p>
       <div className="website-head">
         <LogoPicker items={items} value={items.some((x) => x.id === site) ? site : "all"} onChange={setSite} label="เว็บไซต์" size="lg" />
@@ -294,6 +301,12 @@ export function WebsiteSection({ program }: { program?: string }) {
         </span>
       </div>
 
+      {noGa.length > 0 && (
+        <p className="website-sample">
+          <Globe2 size={15} /> {noGa.map((s) => s.name).join(", ")} ยังไม่ได้เชื่อม GA4 จึงไม่รวมในการ์ด GA4
+        </p>
+      )}
+
       <div className="website-kpis">
         {kpis.map((k) => (
           <div key={k.label} className="website-kpi">
@@ -301,9 +314,9 @@ export function WebsiteSection({ program }: { program?: string }) {
               {k.icon} {k.label}
               <Src from={k.src} />
             </span>
-            <b>{compact(k.value)}</b>
+            <b>{k.src === "GA4" && !gaShown ? "–" : compact(k.value)}</b>
             {k.change !== null && <i className={k.change >= 0 ? "up" : "down"}>{`${k.change >= 0 ? "▲" : "▼"} ${Math.abs(k.change * 100).toFixed(1)}%`}</i>}
-            {k.raw !== null && (
+            {k.raw !== null && gaShown && filtered.length > 0 && (
               <small className="website-raw" title={`ยอดที่ GA4 แสดง รวมคนเข้าจาก${BOTS}`}>
                 ยอดดิบ GA4 {num(k.raw)}
               </small>
@@ -319,6 +332,7 @@ export function WebsiteSection({ program }: { program?: string }) {
             Views แยกตามประเภทเนื้อหา <Src from="GA4" />
           </h3>
           <p className="website-muted">แยกจากส่วนแรกของ URL เช่น /money-guru/… · % ของทั้งหมด {num(typeTotal)} วิว</p>
+          {!gaShown && <p className="website-muted">ยังไม่ได้เชื่อม GA4</p>}
           {typeRows.map(([k, v]) => (
             <div key={k} className="website-bar">
               <span title={k}>{k}</span>
@@ -331,9 +345,9 @@ export function WebsiteSection({ program }: { program?: string }) {
           <h3>
             <Search size={15} /> Keyword ตามรายการ <Src from="Search Console" />
           </h3>
-          <p className="website-muted">คำค้นใน Google ที่พาคนเข้าหน้าของแต่ละรายการ (/thediscussion · /moneyguru · /kidsfun)</p>
+          <p className="website-muted">คำค้นใน Google ที่พาคนเข้าหน้าของแต่ละรายการ (/thediscussion · /moneyguru · /kidsfun) และทั้งเว็บ hitzthailand.com</p>
           <div className="website-kw-tabs" role="tablist" aria-label="รายการ">
-            {KW_TABS.map((t) => {
+            {KW_TABS.filter((t) => t === KW_ALL || t === kwTab || programTotals.some((x) => x.program === t)).map((t) => {
               const tot = t === KW_ALL ? programTotals.filter((x) => x.program !== WEBSITE_BRAND).reduce((a, x) => a + x.clicks, 0) : programTotals.find((x) => x.program === t)?.clicks || 0;
               const [mark, color] = t === KW_ALL ? ["ALL", "#64748b"] : t === WEBSITE_BRAND ? ["TD", "#e0262b"] : programLogo(t);
               return (
@@ -411,6 +425,7 @@ export function WebsiteSection({ program }: { program?: string }) {
         </div>
       </div>
 
+      {newsParts.length > 0 && (
       <div className="website-card website-kw website-news">
         <h3>
           <Newspaper size={15} /> หัวข้อข่าว <Src from="GA4" />
@@ -474,6 +489,7 @@ export function WebsiteSection({ program }: { program?: string }) {
           </p>
         )}
       </div>
+      )}
 
       <div className="website-grid g2">
         <div className="website-card">
@@ -489,9 +505,17 @@ export function WebsiteSection({ program }: { program?: string }) {
               </tr>
             </thead>
             <tbody>
+              {!gaShown && (
+                <tr>
+                  <td colSpan={3} className="website-muted">
+                    ยังไม่ได้เชื่อม GA4
+                  </td>
+                </tr>
+              )}
               {pageRows.map((p) => (
-                <tr key={p.path + p.title}>
+                <tr key={p.host + p.path + p.title}>
                   <td className="website-path" title={p.title || pathOnly(p.path)}>
+                    {chosen.length > 1 ? p.host : ""}
                     {pathOnly(p.path)}
                   </td>
                   <td className="num">{compact(p.views)}</td>
@@ -513,7 +537,7 @@ export function WebsiteSection({ program }: { program?: string }) {
               <b>{num(a.sessions)}</b>
             </div>
           ))}
-          {!aiSources.length && <p className="website-muted">ยังไม่มีคนเข้าจาก AI ในช่วงนี้</p>}
+          {!aiSources.length && <p className="website-muted">{gaShown ? "ยังไม่มีคนเข้าจาก AI ในช่วงนี้" : "ยังไม่ได้เชื่อม GA4"}</p>}
         </div>
       </div>
 
