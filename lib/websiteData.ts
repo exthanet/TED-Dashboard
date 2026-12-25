@@ -4,6 +4,7 @@
 // from scripts/website-stats.mjs. A build never reads that file.
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import type { AhrefsData } from "@/lib/integrations/ahrefsCollect";
 import type { WebsiteDay } from "@/lib/integrations/websiteCollect";
 import type { WebsiteKeywords, WebsiteRanges, WebsiteSite } from "@/lib/integrations/websiteStore";
 
@@ -53,4 +54,18 @@ export async function loadWebsiteKeywords(id: string, range: string): Promise<We
     /* fall through to the local file */
   }
   return (await localSites()).find((s) => s.id === id)?.keywords?.[range] || {};
+}
+
+/** Site health, SEO and AEO of a site (Ahrefs, once a week); null = none. */
+export async function loadAhrefs(id: string): Promise<AhrefsData | null> {
+  try {
+    const snap = await getDoc(doc(db, "websiteStats", `ahrefs-${id}`));
+    if (snap.exists()) return JSON.parse(String(snap.data().json)) as AhrefsData;
+  } catch {
+    /* fall through to the local file */
+  }
+  if (!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) return null;
+  const res = await fetch(import.meta.url.replace(/lib\/websiteData\.ts.*$/, "output/ahrefs-local.json")).catch(() => null);
+  const body = res?.ok ? await res.json().catch(() => null) : null;
+  return body?.[id] || null;
 }

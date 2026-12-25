@@ -1,0 +1,52 @@
+/* เว็บไซต์ → Site health / SEO / AEO: flat panels, thin rules, blue numbers and an orange accent, like Ahrefs. */
+.ah { margin: 12px 0; border: 1px solid #dfe2e8; border-radius: 6px; background: #fff; color: #333a45; font-size: 13px; overflow: hidden; }
+.ah small { display: block; font-size: 11.5px; color: #6b7280; }
+.ah-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 16px; background: #f7f8fa; border-bottom: 1px solid #dfe2e8; }
+.ah-head b { font-size: 14px; color: #1f2937; }
+.ah-src { margin-left: auto; font-size: 11.5px; color: #6b7280; }
+.ah-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ah-strip > section { padding: 14px 16px; min-width: 0; }
+.ah-strip > section + section { border-left: 1px solid #e8eaee; }
+.ah-strip h4 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #1f2937; }
+.ah-ring-row { display: flex; align-items: center; gap: 12px; min-height: 76px; }
+.ah-ring { width: 76px; height: 76px; flex: none; }
+.ah-ring text { font-size: 21px; font-weight: 700; fill: #1f2937; }
+.ah-label { font-weight: 600; color: #4b5563; }
+.ah i.up, .ah i.down { font-style: normal; font-size: 12px; font-weight: 600; }
+.ah i.up { color: #15803d; }
+.ah i.down { color: #c81e1e; }
+.ah-lines { margin: 10px 0 8px; }
+.ah-lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0; border-top: 1px solid #f0f1f4; }
+.ah-lines dt { color: #4b5563; }
+.ah-lines dd, .ah-blue { margin: 0; color: #054ada; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ah-lines dd.big { font-size: 18px; }
+.ah-big { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 8px; font-size: 28px; font-weight: 700; line-height: 1.2; color: #054ada; }
+.ah-ai { display: grid; gap: 5px; margin-bottom: 8px; }
+.ah-ai > div { display: grid; grid-template-columns: 132px minmax(0, 1fr) 32px; align-items: center; gap: 8px; }
+.ah-ai em { height: 6px; background: #f0f1f4; }
+.ah-ai em i { display: block; height: 100%; background: #ff8800; }
+.ah-ai b { text-align: right; color: #054ada; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ah-dot { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: #3b82f6; }
+.ah-dot.Error { background: #e5383b; }
+.ah-dot.Warning { background: #f5b301; }
+.ah-issues { border-top: 1px solid #dfe2e8; padding: 0 16px 12px; }
+.ah-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; border-bottom: 1px solid #e8eaee; }
+.ah-tabs button { padding: 11px 0 9px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; color: #4b5563; cursor: pointer; }
+.ah-tabs button.on { border-bottom-color: #ff8800; color: #1f2937; font-weight: 700; }
+.ah-tabs button:focus-visible { outline: 2px solid #054ada; outline-offset: 2px; }
+.ah-tabs button span { color: #6b7280; font-weight: 400; }
+.ah-issues table { width: 100%; border-collapse: collapse; }
+.ah-issues th { padding: 8px 6px; text-align: left; font-size: 12px; font-weight: 600; color: #6b7280; border-bottom: 1px solid #e8eaee; }
+.ah-issues td { padding: 7px 6px; border-bottom: 1px solid #f0f1f4; vertical-align: top; }
+.ah-issues tbody tr:hover { background: #f7f9fc; }
+.ah-issues td:first-child { display: flex; align-items: baseline; }
+.ah-issue { min-width: 0; overflow-wrap: anywhere; }
+.ah-issues .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ah-issues .worse { color: #c81e1e; }
+.ah-issues .better { color: #15803d; }
+.ah-cat { white-space: nowrap; color: #6b7280; }
+@media (max-width: 1000px) {
+  .ah-strip { grid-template-columns: minmax(0, 1fr); }
+  .ah-strip > section + section { border-left: 0; border-top: 1px solid #e8eaee; }
+}
+@media (max-width: 640px) { .ah-cat { display: none; } .ah-src { margin-left: 0; } }

@@ -56,4 +56,5 @@ KPI ใช้แถว `Total` จากไฟล์ต้นฉบับ ส่
 - sync รายวันอ่านรายชื่อเว็บจาก `syncSecrets/websites` แล้วเขียน `websiteStats/daily` (รายวันทุกเว็บ) และ `websiteStats/site-{id}` (รายการของแต่ละช่วง) และ `websiteStats/keywords-{id}-{ช่วง}` (คำค้น Google ทุกคำ) เบราว์เซอร์อ่านได้อย่างเดียว
 - เว็บที่ดึงไม่สำเร็จจะใช้ข้อมูลเดิมต่อ และ sync ส่วนอื่นไม่หยุด
 - ตัวเลข GA4 ไม่รวมประเทศใน `EXCLUDED_COUNTRIES` (`lib/integrations/websiteCollect.ts`) เพราะเป็นบอท ยอดดิบเก็บไว้ใน `rawViews` / `rawSessions`
+- Site health / SEO / AEO: sync อ่านจาก Ahrefs API สัปดาห์ละครั้งต่อเว็บ (ราว 300 units) เมื่อมี GitHub Secret `AHREFS_API_KEY` แล้วเก็บใน `websiteStats/ahrefs-{id}` ถ้ายังไม่มี key ส่วนนี้จะไม่แสดง
 - เพิ่มเว็บ: ให้สิทธิ์อ่าน GA4 และ Search Console กับ service account ของ sync แล้วรัน `scripts/website-stats.mjs --config=... --setup --write` · ห้ามใส่เลข GA4 property ใน repo

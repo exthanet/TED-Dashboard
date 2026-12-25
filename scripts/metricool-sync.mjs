@@ -66,6 +66,7 @@ import { thumbOf, writeThumbnails } from "../lib/integrations/thumbnailWriter.ts
 import { apiCoversAccount, compareSources, listVideos, loadAccounts, mapTikTokVideo, refreshAccessToken, saveAccount } from "../lib/integrations/tiktokApi.ts";
 import { mergeTvEpisodes, parseTvSheet } from "../lib/integrations/tvSheet.ts";
 import { nameEpisodes } from "../lib/integrations/tvEpisodeNames.ts";
+import { syncAhrefs } from "../lib/integrations/ahrefsCollect.ts";
 import { safeMessage, syncWebsites } from "../lib/integrations/websiteStore.ts";
 import { collectAccountStats, collectAudience, metricoolDistribution, metricoolTimeline } from "../lib/integrations/accountStatsCollect.ts";
 import { downloadAnonymousLink, downloadSharedFile, graphCredentials, graphToken, sharedFileModified } from "../lib/integrations/sharepoint.ts";
@@ -692,6 +693,19 @@ try {
     integrations["เว็บไซต์"] = { ok: false, detail: "ไม่ได้ดึง", error: safeMessage(e) };
   }
   mark("เว็บไซต์");
+  // Site health, SEO and AEO from Ahrefs, once a week (lib/integrations/ahrefsCollect.ts); never fails the run.
+  if (process.env.AHREFS_API_KEY) {
+    try {
+      const a = await syncAhrefs(fsdb, today, process.env.AHREFS_API_KEY);
+      console.log(`ahrefs: ${a.updated} of ${a.sites} read${a.problems.length ? ` · ${a.problems.join(" | ")}` : ""}`);
+      if (a.problems.length) integrations["Ahrefs"] = { ok: false, detail: "ใช้ข้อมูลเดิมต่อ", error: a.problems.join(" · ").slice(0, 200) };
+      else if (a.sites) integrations["Ahrefs"] = { ok: true, detail: a.updated ? `อัปเดต ${a.updated} เว็บ` : "ยังไม่ครบ 7 วัน ใช้ข้อมูลเดิม" };
+    } catch (e) {
+      console.error(`ahrefs not collected: ${safeMessage(e)}`);
+      integrations["Ahrefs"] = { ok: false, detail: "ไม่ได้ดึง", error: safeMessage(e) };
+    }
+    mark("Ahrefs");
+  }
   // Comments for วิเคราะห์คลิป (lib/integrations/commentsCollect.ts); never fails the run.
   try {
     const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;

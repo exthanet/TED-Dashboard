@@ -2,9 +2,10 @@
 // เว็บไซต์: the website report (proposal "ศูนย์รวม traffic ออนไลน์").
 // Real numbers from GA4 and Search Console, written by the daily sync (lib/websiteData.ts).
 // GA4 cards leave out bot countries (EXCLUDED_COUNTRIES) and show GA4's own total beside them.
-// Only connected data is shown: AI answer, Site health and the Generative AI report wait for their sources.
+// Site health, SEO and AEO come from Ahrefs (AhrefsPanel). Only connected data is shown.
 import { useEffect, useMemo, useState } from "react";
 import { Bot, ExternalLink, Eye, Globe2, MousePointerClick, Newspaper, Search, Sparkles } from "lucide-react";
+import { AhrefsPanel } from "@/components/dashboard/sections/AhrefsPanel";
 import { DateRangePicker } from "@/components/dashboard/shared/DateRangePicker";
 import { LogoPicker, type LogoPickerItem } from "@/components/dashboard/shared/LogoPicker";
 import { Sparkline } from "@/components/dashboard/shared/Sparkline";
@@ -515,6 +516,10 @@ export function WebsiteSection({ program }: { program?: string }) {
           {!aiSources.length && <p className="website-muted">ยังไม่มีคนเข้าจาก AI ในช่วงนี้</p>}
         </div>
       </div>
+
+      {chosen.map((s) => (
+        <AhrefsPanel key={s.id} site={s} />
+      ))}
     </section>
   );
 }

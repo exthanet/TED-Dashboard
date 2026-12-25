@@ -85,6 +85,7 @@ jobs:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AHREFS_API_KEY: ${{ secrets.AHREFS_API_KEY }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
           NOTIFY_TOKEN: ${{ secrets.NOTIFY_TOKEN }}
           MODE: ${{ inputs.mode || 'write' }}
