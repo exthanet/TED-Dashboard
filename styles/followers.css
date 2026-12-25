@@ -835,6 +835,8 @@
 .pp-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600; color: #141821; }
 .pp-row:hover { background: #f6f7f9; }
 .pp-row.on { background: #fdecec; }
+.pp-row.pp-off { cursor: not-allowed; opacity: 0.45; }
+.pp-row.pp-off:hover { background: none; }
 .pp-row input { width: 16px; height: 16px; accent-color: #e0262b; flex: none; }
 .pp-row small { display: block; font-size: 12px; font-weight: 400; color: #6b7488; }
 .pp-all-row { border-bottom: 1px solid #eef1f6; border-radius: 10px 10px 0 0; margin-bottom: 4px; }

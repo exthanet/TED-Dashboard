@@ -99,10 +99,8 @@
 
 ## 6. TV
 
-- Rating chart / 4 โซน: mean ของแถว rating > 0 (`useDashboard.ts:628-680`) · กราฟแท่งซ้อน ความสูงรวมไม่มีความหมาย
-- แผนที่โซน: “สัดส่วน” = rating โซน ÷ ผลรวม 4 โซน (โซนซ้อนกัน) (`components/dashboard/TvRatingChoropleth.tsx:149-156`)
-- ผู้ชมรายวัน: One31 = Σ audienceTotal, GMM25 = Σ gmmAudience (`useDashboard.ts:681-703`)
-- Rating ตามรายการ/ช่อง: rating = mean, audience = Σ, ตอน = นับแถว (`:704-722`)
+- แนวโน้ม: mean ต่อวัน/เดือน แยกรายการและช่อง (`tvReport.ts` tvTrendPoints)
+- หน้า TV Rating แยกพื้นที่และช่อง: mean ต่อเทปที่มี rating ทั่วประเทศ · 0 ในพื้นที่นับเป็น 0 จริง · ไม่แสดงผู้ชมแยกพื้นที่ (`lib/dashboard/tvReport.ts`)
 - คู่แข่ง (`lib/dashboard/competitors.ts`, `TvCompetitorChart.tsx`): rating เราจาก `rankingRows` · rating คู่แข่งนอก 0–30 ไม่นับและเตือน · trend = mean ต่อวัน/เดือน ปัด 3 ตำแหน่ง · ranking = mean ทั้งช่วง · “ชนะ” = วันที่ออกพร้อมกันและเราสูงกว่า ÷ วันที่ออกพร้อมกัน
 - Ranking เทป (`lib/dashboard/ranking.ts:218-227`): เรียงตาม rating One31 · % จากเฉลี่ย 4 สัปดาห์ = (rating − mean 28 วันก่อน) ÷ mean
 

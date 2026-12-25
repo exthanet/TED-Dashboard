@@ -14,7 +14,8 @@ const EXAMPLES = [
   "ลงคลิปวันไหนและเวลาไหนได้ผลดีที่สุด",
 ];
 
-const isLocal = () => !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
+/** The connector is on this PC, so the link is offered only when the site runs here too. */
+export const isLocal = () => !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
 
 export function AskClaude({ filters }: { filters: AskFilters | null }) {
   const [open, setOpen] = useState(false);

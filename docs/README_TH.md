@@ -38,6 +38,15 @@ KPI ใช้แถว `Total` จากไฟล์ต้นฉบับ ส่
 
 - แก้ลำดับ UI ที่ `app/dashboard.tsx` และเนื้อหาแต่ละส่วนที่ `components/dashboard/sections/`
 - แก้ Affiliate ที่ `components/dashboard/AffiliateReport.tsx`
-- แก้แผนที่ TV ที่ `components/dashboard/TvRatingChoropleth.tsx`
+- แก้หน้าค้นหา: การอ่านคำถามที่ `lib/dashboard/ask.ts` การคำนวณที่ `lib/dashboard/askAnswer.ts` หน้าจอที่ `components/dashboard/sections/AskSection.tsx`
+- แก้หน้า TV Rating ที่ `components/dashboard/sections/TvRatingPage.tsx`
 - แก้สี/spacing/layout ที่ `styles/`
 - ก่อน commit ทุกครั้งให้รัน `npm test`
+
+## กฎตัวกรอง (ใช้กับทุกหน้า รวมถึงหน้าใหม่)
+
+- ทุกหน้าใช้ตัวกรอง **รายการ** (แถบบนสุด) และ **วันเดือนปี** ชุดเดียวกับหน้าภาพรวม ค่าที่เลือกตามไปทุกหน้า ห้ามสร้างตัวกรองรายการ/วันที่ของตัวเองในหน้า
+- หน้าใหม่: เพิ่มชื่อหน้าใน `lib/dashboard/pageFilters.ts` ก่อน แล้วรับ `program`, `startDate`, `endDate` จาก `model` ใน `app/dashboard.tsx`
+- ยกเว้น **ค้นหา** (ใช้ตามคำถาม), **ผู้ติดตาม** และ **เว็บไซต์** (เลือกช่วงวันในหน้าเอง): `own` ไม่มีตัวกรองกลาง
+- ชนิด: `all` = ครบทุกตัวกรอง · `dates` = รายการ + วันเดือนปี · `month` = ข้อมูลมีเป็นรายเดือนเท่านั้น · `none` = ไม่มีข้อมูลให้กรอง
+- `tests/page-filters.test.mjs` จะไม่ผ่านถ้าหน้าใหม่ไม่ได้ลงทะเบียน หรือมีตัวกรองวันที่ของตัวเอง

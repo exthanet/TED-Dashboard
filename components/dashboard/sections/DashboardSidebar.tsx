@@ -1,4 +1,5 @@
 "use client";
+import type { Tab } from "@/lib/dashboard/pageFilters";
 import { Fragment, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { DashboardModel } from "@/hooks/useDashboard";
 import type { User as AuthUser } from "@/lib/auth/types";
@@ -40,7 +41,6 @@ import {
 import { BRAND } from "@/lib/brand";
 import { can, type Perm } from "@/lib/auth/permissions";
 
-type Tab = "overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers" | "website";
 
 interface DashboardSidebarProps extends Pick<DashboardModel, "menuOpen" | "setMenuOpen" | "setSourceOpen"> {
   currentUser?: AuthUser | null;
@@ -67,6 +67,7 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
     label: "รายงาน",
     items: [
       { id: "overview", label: "ภาพรวม", icon: <LayoutDashboard /> },
+      { id: "ask", label: "ค้นหา", icon: <Search />, tab: "ask" },
       { id: "followers", label: "ผู้ติดตาม", icon: <UsersRound />, tab: "followers" },
       {
         id: "social",
@@ -92,7 +93,7 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
           { id: "advice", label: "คำแนะนำ", icon: <ListChecks />, tab: "advice", perm: "advanced" },
         ],
       },
-      { id: "rating", label: "TV Rating", icon: <Tv /> },
+      { id: "rating", label: "TV Rating", icon: <Tv />, tab: "tv" },
       { id: "website", label: "เว็บไซต์", icon: <Globe2 />, tab: "website" },
     ],
   },

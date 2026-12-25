@@ -174,6 +174,11 @@ export function normalize(r: RawRow): RecordRow {
     audienceTotal: sourceAudience || (platform === "TV" ? views : 0),
     gmmRating,
     gmmAudience,
+    // Filled when the GMM25 row is merged into its episode (normalizeRowsWithDeduplication).
+    gmmBkk: null,
+    gmmUrban: null,
+    gmmBkkUrban: null,
+    gmmRural: null,
     bestOfMonth: s(pick(r, "Best_of_Month", "Best of Month")),
     uploadCount: n(pick(r, "Upload_Count")) || 1,
     revenue: n(pick(r, "Revenue", "Estimated revenue (THB)")),
@@ -235,6 +240,11 @@ export function normalizeRowsWithDeduplication(rawRows: RawRow[]): RecordRow[] {
       audienceTotal: one31Row?.audienceTotal || 0,
       gmmRating: gmmChannelRow?.ratingTotal || gmmNotesRow?.gmmRating || 0,
       gmmAudience: gmmChannelRow?.audienceTotal || gmmNotesRow?.gmmAudience || 0,
+      // Areas come only from GMM25's own row; legacy Notes carry the nationwide figure alone.
+      gmmBkk: gmmChannelRow?.ratingBkk ?? null,
+      gmmUrban: gmmChannelRow?.ratingUrban ?? null,
+      gmmBkkUrban: gmmChannelRow?.ratingBkkUrban ?? null,
+      gmmRural: gmmChannelRow?.ratingRural ?? null,
     });
   }
 

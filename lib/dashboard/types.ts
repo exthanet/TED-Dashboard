@@ -27,6 +27,11 @@ export type RecordRow = {
   audienceTotal: number;
   gmmRating: number;
   gmmAudience: number;
+  /** GMM25's rating per viewing area (One31's are ratingBkk … ratingRural); null = the file has none. */
+  gmmBkk: number | null;
+  gmmUrban: number | null;
+  gmmBkkUrban: number | null;
+  gmmRural: number | null;
   bestOfMonth: string;
   uploadCount: number;
   revenue: number;

@@ -1,29 +1,17 @@
 "use client";
-import { TvAudienceTooltip } from "@/components/dashboard/charts/TvAudienceTooltip";
 import { Empty } from "@/components/dashboard/shared/Empty";
-import TvRatingChoropleth from "@/components/dashboard/TvRatingChoropleth";
 import type { DashboardModel } from "@/hooks/useDashboard";
 import {
   TOPIC_COLORS,
 } from "@/lib/dashboard/constants";
-import { compact, dateLabel, num, pct } from "@/lib/dashboard/format";
+import { compact, num, pct } from "@/lib/dashboard/format";
 import { Download } from "lucide-react";
-import { grainLabel } from "@/lib/dashboard/tvTrend";
-import { TvEpisodeTable } from "@/components/dashboard/sections/TvEpisodeTable";
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
   Cell,
-  Legend,
-  Line,
-  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
   Tooltip,
-  XAxis,
-  YAxis,
 } from "recharts";
 export function PerformanceSections({
   topTopicType,
@@ -35,35 +23,20 @@ export function PerformanceSections({
   metrics,
   topics,
   top,
-  provinceRating,
-  rating,
-  ratingGrain,
-  setRatingGrain,
-  tvAudience,
-  tvRatingBreakdown,
-  tvEpisodes,
   download,
   audienceReport,
-  tvCompetitors,
   canDownload = true,
-}: { audienceReport?: React.ReactNode; tvCompetitors?: React.ReactNode; canDownload?: boolean } & Pick<
+}: { audienceReport?: React.ReactNode; canDownload?: boolean } & Pick<
   DashboardModel,
   | "topTopicType"
   | "setTopTopicType"
   | "topicType"
-  | "ratingGrain"
-  | "setRatingGrain"
   | "options"
   | "tvMode"
   | "performanceValue"
   | "metrics"
   | "topics"
   | "top"
-  | "provinceRating"
-  | "rating"
-  | "tvAudience"
-  | "tvRatingBreakdown"
-  | "tvEpisodes"
   | "download"
 >) {
   return (
@@ -193,159 +166,6 @@ export function PerformanceSections({
             )}
           </div>
         </article>
-        {/* TV Overview Report: every TV view in one group (sidebar "TV Rating" opens it). */}
-        <section className="report-group" id="rating">
-          <div className="report-group-head">
-            <h2>TV Overview Report</h2>
-            <p>Rating, โซน, ผู้ชม และคู่แข่ง ของรายการทีวีในช่วงที่เลือก · ค่าดิบจากไฟล์ TV</p>
-          </div>
-          <div className="main-grid">
-            <article className="panel wide" id="rating-score">
-              <div className="panel-head">
-                <div>
-                  <h2>TV Rating Score</h2>
-                  <p>
-                    Stacked Column · คะแนน Rating เฉลี่ย ({ratingGrain === "day" ? "รายวัน" : ratingGrain === "month" ? "รายเดือน" : "รายปี"}) — ยังไม่แปลง Rating × 700,000
-                    เป็น Views
-                  </p>
-                </div>
-                <div className="segmented">
-                  <button
-                    className={ratingGrain === "day" ? "active" : ""}
-                    onClick={() => setRatingGrain("day")}
-                  >
-                    รายวัน
-                  </button>
-                  <button
-                    className={ratingGrain === "month" ? "active" : ""}
-                    onClick={() => setRatingGrain("month")}
-                  >
-                    รายเดือน
-                  </button>
-                  <button
-                    className={ratingGrain === "year" ? "active" : ""}
-                    onClick={() => setRatingGrain("year")}
-                  >
-                    รายปี
-                  </button>
-                </div>
-              </div>
-              <div className="chart-lg">
-                {rating.length ? (
-                  <ResponsiveContainer>
-                    <BarChart data={rating}>
-                      <CartesianGrid vertical={false} stroke="#e8edf5" />
-                      <XAxis
-                        dataKey="date"
-                        tickFormatter={(label) => (ratingGrain === "day" ? dateLabel(String(label)) : grainLabel(String(label), ratingGrain))}
-                        tick={{ fontSize: 11 }}
-                      />
-                      <YAxis
-                        tickFormatter={(v) => Number(v).toFixed(2)}
-                        tick={{ fontSize: 11 }}
-                      />
-                      <Tooltip
-                        formatter={(v) => Number(v).toFixed(3)}
-                        labelFormatter={(label) =>
-                          ratingGrain === "year"
-                            ? `ปี ${label}`
-                            : ratingGrain === "month"
-                              ? `เดือน ${grainLabel(String(label), "month")}`
-                              : dateLabel(String(label ?? ""))
-                        }
-                      />
-                      <Legend />
-                      <Bar dataKey="Total" stackId="rating" fill="#1d4ed8" />
-                      <Bar dataKey="15+BKK" stackId="rating" fill="#16a34a" />
-                      <Bar dataKey="15+URBAN" stackId="rating" fill="#f59e0b" />
-                      <Bar dataKey="15+BKK&URBAN" stackId="rating" fill="#9333ea" />
-                      <Bar
-                        dataKey="15+RURAL"
-                        stackId="rating"
-                        fill="#0891b2"
-                        radius={[4, 4, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <Empty text="ไม่มีข้อมูล TV Rating ในช่วงที่เลือก" />
-                )}
-              </div>
-            </article>
-            <TvRatingChoropleth data={provinceRating} />
-            {/* TV Audience (wider) beside the rating table, 3 : 2 */}
-            <div className="tv-pair">
-              <article className="panel">
-                <div className="panel-head">
-                  <div>
-                    <h2>TV Audience</h2>
-                    <p>
-                      {ratingGrain === "day"
-                        ? "จำนวนผู้ชมจริงรายวัน · Hover เพื่อดู Topic"
-                        : `ผู้ชมเฉลี่ยต่อเทป${ratingGrain === "month" ? "รายเดือน" : "รายปี"} · เปลี่ยนรายวัน/รายเดือนที่ปุ่มของ TV Rating Score`}
-                    </p>
-                  </div>
-                </div>
-                <div className="chart-lg">
-                  {tvAudience.length ? (
-                    <ResponsiveContainer>
-                      <LineChart data={tvAudience}>
-                        <CartesianGrid vertical={false} stroke="#e8edf5" />
-                        <XAxis
-                          dataKey="date"
-                          tickFormatter={(label) => (ratingGrain === "day" ? dateLabel(String(label)) : grainLabel(String(label), ratingGrain))}
-                          tick={{ fontSize: 11 }}
-                        />
-                        <YAxis tickFormatter={compact} tick={{ fontSize: 11 }} />
-                        <Tooltip
-                          content={
-                            <TvAudienceTooltip
-                              perEpisode={ratingGrain !== "day"}
-                              formatLabel={(l) => (ratingGrain === "day" ? dateLabel(l) : grainLabel(l, ratingGrain))}
-                            />
-                          }
-                        />
-                        <Legend />
-                        <Line
-                          type="monotone"
-                          dataKey="ONE31"
-                          stroke="#1261dc"
-                          strokeWidth={3}
-                          dot={false}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="GMM25"
-                          stroke="#f59e0b"
-                          strokeWidth={2}
-                          dot={false}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <Empty text="ไม่มีข้อมูล TV Audience ในช่วงที่เลือก" />
-                  )}
-                </div>
-              </article>
-              <article className="panel tv-rating-breakdown">
-                <div className="panel-head">
-                  <div>
-                    <h2>TV Rating แยกตามรายการและช่อง</h2>
-                    <p>เงินทองของจริง / ถกไม่เถียง · One31 / GMM25</p>
-                  </div>
-                </div>
-                <div className="table-scroll">
-                  <table>
-                    <thead><tr><th>รายการ</th><th>ช่อง</th><th>Rating เฉลี่ย</th><th>TV Audience</th><th>จำนวนตอน</th></tr></thead>
-                    <tbody>{tvRatingBreakdown.map((x) => <tr key={x.program + "-" + x.channel}><td>{x.program}</td><td>{x.channel}</td><td>{x.rating.toFixed(3)}</td><td>{compact(x.audience)}</td><td>{num(x.episodes)}</td></tr>)}</tbody>
-                  </table>
-                </div>
-              </article>
-            </div>
-            <TvEpisodeTable episodes={tvEpisodes} />
-            {tvCompetitors}
-          </div>
-        </section>
         {audienceReport}
       </section>
     </>

@@ -38,6 +38,7 @@ function periodRange(p: Period): { from: string; to: string; label: string } {
 const KIND_LABEL: Record<string, string> = {
   "csv-performance": "CSV ผลงานรายเทป",
   "csv-search": "CSV ผลการค้นหา",
+  "csv-ask": "CSV คำตอบหน้าค้นหา",
   "csv-hashtag": "CSV Trending Hashtag",
   "csv-programs": "CSV รวมรายการ",
   "excel-monthly-acc": "Excel Monthly ACC",

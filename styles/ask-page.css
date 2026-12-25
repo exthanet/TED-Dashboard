@@ -1,0 +1,45 @@
+/* ค้นหา page (AskSection). */
+.ask-page { display: grid; gap: 12px; min-width: 0; margin-top: 12px; }
+.ask-page > * { min-width: 0; }
+.ask-box { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; }
+.ask-box:focus-within { border-color: #0757e8; box-shadow: 0 0 0 3px #0757e81f; }
+.ask-box > svg { width: 20px; height: 20px; flex: none; color: #6b7488; }
+.ask-box input { flex: 1; min-width: 0; padding: 8px 0; border: 0; outline: 0; background: none; font: inherit; font-size: 16px; color: #111827; }
+.ask-box button[type="submit"] { flex: none; padding: 9px 22px; border: 0; border-radius: 10px; background: #0757e8; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.ask-box .ask-clear { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border: 0; background: none; color: #6b7488; cursor: pointer; }
+.ask-try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #6b7488; }
+.ask-try button, .ask-act { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #1f2533; font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+.ask-try button:hover, .ask-act:hover { border-color: #0757e8; color: #0757e8; }
+.ask-help { margin: 0; font-size: 13px; line-height: 1.7; color: #6b7488; }
+.ask-card { display: grid; gap: 10px; padding: 14px 16px; background: #fff; border: 1px solid #e5e9f0; border-radius: 14px; }
+.ask-card > * { min-width: 0; }
+.ask-card > small { font-size: 12.5px; color: #6b7488; }
+.ask-card p { margin: 0; font-size: 14px; color: #1f2533; }
+.ask-card p.audience-note { font-size: 12px; color: #6b7488; }
+.ask-card p .ask-act { margin-left: 10px; }
+.ask-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 3px 10px; border: 1px solid #bcd0f7; border-radius: 10px; background: #edf3ff; color: #0a46b5; font-size: 13px; font-weight: 700; }
+.ask-pill > span { flex: none; font-weight: 400; color: #4b5b7a; }
+.ask-pill.from-filter { border-style: dashed; background: #f8fafc; color: #334155; }
+.ask-pill select { min-width: 0; max-width: 260px; padding: 2px 0; border: 0; background: transparent; color: inherit; font: inherit; text-overflow: ellipsis; cursor: pointer; }
+.ask-pill select option { color: #111827; font-weight: 400; }
+.ask-pill button { display: grid; place-items: center; padding: 2px; border: 0; background: none; color: inherit; cursor: pointer; }
+.ask-card p.ask-unused { font-size: 13px; color: #8a5a00; }
+.ask-unused button { margin-left: 8px; padding: 0; border: 0; background: none; color: #0757e8; font: inherit; text-decoration: underline; cursor: pointer; }
+.ask-nums { display: flex; flex-wrap: wrap; gap: 14px 36px; }
+.ask-nums > div { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; }
+.ask-nums span, .ask-nums small { grid-column: 1 / -1; font-size: 13px; color: #6b7488; }
+.ask-nums strong { font-size: 32px; line-height: 1.25; color: #111827; font-variant-numeric: tabular-nums; }
+.ask-page .up { color: #138a3e; }
+.ask-page .down { color: #d1242a; }
+.ask-card p.ask-line { font-size: 15px; font-weight: 700; }
+.ask-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-page .growth-table { margin: 0; }
+.ask-page td { font-size: 13px; font-variant-numeric: tabular-nums; }
+.ask-clips td:first-child { min-width: 240px; max-width: 460px; }
+.ask-clips td small { display: block; color: #6b7488; }
+@media (max-width: 800px) {
+  .ask-box { padding-left: 12px; }
+  .ask-box button[type="submit"] { padding: 9px 16px; }
+  .ask-pill select { max-width: 190px; }
+}

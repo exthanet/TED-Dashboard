@@ -2,6 +2,7 @@
 // TV competitors: a program's rating against same-slot channels or fixed
 // news/talk shows, from the TV workbook (lib/dashboard/competitors.ts). Only the
 // programs picked in the รายการ filter, and only tabs that have competitors.
+import { grainLabel } from "@/lib/dashboard/tvTrend";
 import { useEffect, useMemo, useState } from "react";
 import { programMatches } from "@/lib/dashboard/programFilter";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -129,10 +130,10 @@ export function TvCompetitorChart({ rows, program, startDate, endDate, grain }: 
               <ResponsiveContainer>
                 <LineChart data={trend.points}>
                   <CartesianGrid vertical={false} stroke="#e8edf5" />
-                  <XAxis dataKey="date" tickFormatter={(v) => (grain === "day" ? dateLabel(v) : v)} tick={{ fontSize: 11 }} />
+                  <XAxis dataKey="date" tickFormatter={(v) => (grain === "day" ? dateLabel(v) : grainLabel(String(v), "month"))} tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} width={44} />
                   <Tooltip
-                    labelFormatter={(v) => (grain === "day" ? dateLabel(String(v)) : String(v))}
+                    labelFormatter={(v) => (grain === "day" ? dateLabel(String(v)) : grainLabel(String(v), "month"))}
                     formatter={(v, name, item) => {
                       const prog = (item?.payload as Record<string, string> | undefined)?.[`program:${String(name)}`];
                       return [`${Number(v).toFixed(3)}${prog ? ` · ${prog}` : ""}`, String(name)];

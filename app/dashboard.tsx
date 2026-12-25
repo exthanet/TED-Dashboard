@@ -1,4 +1,5 @@
 "use client";
+import { PAGE_FILTERS, hasFilterBar, type Tab } from "@/lib/dashboard/pageFilters";
 import { useEffect, useState } from "react";
 import { AffiliateSection } from "@/components/dashboard/sections/AffiliateSection";
 import { CompareTable } from "@/components/dashboard/sections/CompareTable";
@@ -15,7 +16,6 @@ import { ThumbnailSection } from "@/components/dashboard/sections/ThumbnailSecti
 import { AdviceSection } from "@/components/dashboard/sections/AdviceSection";
 import { HelpSection } from "@/components/dashboard/sections/HelpSection";
 import { AudienceReport } from "@/components/dashboard/sections/AudienceReport";
-import { TvCompetitorChart } from "@/components/dashboard/sections/TvCompetitorChart";
 import { ExecutiveAnalysis } from "@/components/dashboard/sections/ExecutiveAnalysis";
 import { ExecutiveCharts } from "@/components/dashboard/sections/ExecutiveCharts";
 import { ExecutiveInsights } from "@/components/dashboard/sections/ExecutiveInsights";
@@ -45,7 +45,9 @@ import { PlatformReportModal } from "@/components/dashboard/sections/PlatformRep
 import { SocialAccountsModal } from "@/components/dashboard/sections/SocialAccountsModal";
 import { TvUploadModal } from "@/components/dashboard/sections/TvUploadModal";
 import { NotificationsModal } from "@/components/dashboard/sections/NotificationsModal";
-import { TvZoneMap } from "@/components/dashboard/sections/TvZoneMap";
+import { AskSection } from "@/components/dashboard/sections/AskSection";
+import { TvRatingPage } from "@/components/dashboard/sections/TvRatingPage";
+import { TV_PROGRAMS, tvProgramValue } from "@/lib/dashboard/tvReport";
 import { useDashboard } from "@/hooks/useDashboard";
 import { useAuth } from "@/hooks/useAuth";
 import { AuthScreen } from "@/components/auth/AuthScreen";
@@ -67,7 +69,7 @@ const MOBILE_QUERY = "(max-width: 800px)";
 
 export default function Dashboard() {
   const auth = useAuth();
-  const [activeTab, setActiveTab] = useState<"overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers" | "website">("overview");
+  const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [userManagementOpen, setUserManagementOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -111,11 +113,15 @@ export default function Dashboard() {
   const isAdmin = auth.user?.role === "admin";
   // What this person may see (role + their own switches; lib/auth/permissions.ts).
   const perms = auth.user ? effectivePerms(auth.user.role, auth.user.perms) : { advanced: false, deepDive: false, revenue: false, download: false, monthlyReport: false };
-  // Pages that show the filter bar (and the รายการ picker in the top bar).
+  // The same รายการ + วันเดือนปี on every page (rule: lib/dashboard/pageFilters.ts); not on a page this person may not open.
   const filtersShown =
-    activeTab === "overview" || activeTab === "platform" || activeTab === "search" || activeTab === "trending" || activeTab === "programs" ||
-    ((activeTab === "growth" || activeTab === "quality" || activeTab === "thumbnail" || activeTab === "advice") && perms.advanced) ||
-    (activeTab === "youtube" && perms.deepDive);
+    hasFilterBar(activeTab) &&
+    (!["growth", "quality", "thumbnail", "advice"].includes(activeTab) || perms.advanced) &&
+    (activeTab !== "youtube" || perms.deepDive);
+  // TV Rating offers only the shows on TV.
+  const onTv = activeTab === "tv";
+  const pickedProgram = onTv ? tvProgramValue(model.filterInputs.program) : model.filterInputs.program;
+  const datesOnly = PAGE_FILTERS[activeTab] === "dates";
 
   // "?" links beside section headings point at #help-{topic}: open the help
   // page and scroll to that topic once it is on screen.
@@ -217,19 +223,22 @@ export default function Dashboard() {
           canRevenue={perms.revenue}
           program={
             filtersShown && activeTab !== "programs"
-              ? { value: model.filterInputs.program, onChange: model.setProgram, options: model.options.programs, uncheckAll: DEFAULT_PROGRAM }
+              ? { value: pickedProgram, onChange: model.setProgram, options: model.options.programs, only: onTv ? TV_PROGRAMS : undefined, uncheckAll: DEFAULT_PROGRAM }
               : null
           }
         />
-        <div className="page-tools">
-          <AskClaude filters={filtersShown ? model.filterInputs : null} />
-          <ThemeSwitch active={activeTab === "overview"} />
-          <CollapseControls />
-        </div>
+        {/* ค้นหา has its own question box and nothing to fold. */}
+        {activeTab !== "ask" && (
+          <div className="page-tools">
+            <AskClaude filters={!filtersShown ? null : datesOnly ? { ...model.filterInputs, program: pickedProgram, platform: "ALL", vdoType: "ALL", topicType: "ALL", search: "" } : model.filterInputs} />
+            <ThemeSwitch active={activeTab === "overview"} />
+            <CollapseControls />
+          </div>
+        )}
 
         {filtersShown && (
             <DashboardFilters
-              program={model.filterInputs.program}
+              program={pickedProgram}
               setProgram={model.setProgram}
               platform={model.filterInputs.platform}
               setPlatform={model.setPlatform}
@@ -251,11 +260,16 @@ export default function Dashboard() {
               onSearch={() => setActiveTab("search")}
               busy={model.filtering}
               programLocked={activeTab === "programs"}
+              datesOnly={datesOnly}
             />
         )}
 
         {/* While a new filter is being worked out, the sections stay as they are (same tab only). */}
         <Freeze frozen={model.filtering} keep={activeTab}>
+        {activeTab === "ask" && (
+          <AskSection rows={model.rows} programs={model.options.programs} latestDate={model.dataLatestDate} canDownload={perms.download} />
+        )}
+
         {activeTab === "search" && (
           <SearchResultsSection
             canDownload={perms.download}
@@ -323,6 +337,7 @@ export default function Dashboard() {
         )}
 
         {activeTab === "website" && <WebsiteSection program={model.filterInputs.program} />}
+        {activeTab === "tv" && <TvRatingPage rows={model.rows} program={tvProgramValue(model.program)} startDate={model.startDate} endDate={model.endDate} />}
         {activeTab === "followers" && <FollowersSection rows={model.rows} isAdmin={isAdmin} openSettings={() => setSocialAccountsOpen(true)} />}
 
         {activeTab === "help" && <HelpSection isAdmin={isAdmin || perms.advanced} />}
@@ -392,6 +407,10 @@ export default function Dashboard() {
               setCompareEnd={model.setCompareEnd}
               dataFirstDate={model.dataFirstDate}
               kpiTrend={model.kpiTrend}
+              onOpenTv={() => {
+                setActiveTab("tv");
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }}
             />
             <OverviewReachCards
               startDate={model.startDate}
@@ -442,23 +461,7 @@ export default function Dashboard() {
               metrics={model.metrics}
               topics={model.topics}
               top={model.top}
-              provinceRating={model.provinceRating}
-              rating={model.rating}
-              ratingGrain={model.ratingGrain}
-              setRatingGrain={model.setRatingGrain}
-              tvRatingBreakdown={model.tvRatingBreakdown}
-              tvEpisodes={model.tvEpisodes}
-              tvAudience={model.tvAudience}
               download={model.download}
-              tvCompetitors={
-                <TvCompetitorChart
-                  rows={model.rankingRows}
-                  program={model.program}
-                  startDate={model.startDate}
-                  endDate={model.endDate}
-                  grain={model.executiveGrain}
-                />
-              }
               audienceReport={
                 <AudienceReport
                   rows={model.filtered}

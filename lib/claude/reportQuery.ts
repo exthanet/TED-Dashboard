@@ -109,7 +109,7 @@ const weekOf = (iso: string) => {
   return d.toISOString().slice(0, 10);
 };
 
-function groupValue(r: RecordRow, g: Group): string {
+export function groupValue(r: RecordRow, g: Group): string {
   if (g === "month") return r.date.slice(0, 7);
   if (g === "week") return weekOf(r.date);
   if (g === "day") return r.date;
@@ -132,13 +132,16 @@ export interface Totals {
   likes: number;
   comments: number;
   shares: number;
-  /** Engagement ÷ views, percent; null without views. */
+  /** Engagement of the posts that have views ÷ views, percent (as on the dashboard); null without views. */
   engagementRatePct: number | null;
   viewsPerPost: number | null;
   engagementPerPost: number | null;
   medianViews: number | null;
   medianEngagement: number | null;
 }
+
+/** Engagement counted in the rate: photo posts without a view count are left out, like the dashboard's own rate. */
+export const rateEngagement = (rows: RecordRow[]) => rows.reduce((a, r) => a + (r.views > 0 ? r.engagement : 0), 0);
 
 export function totals(rows: RecordRow[]): Totals {
   const sum = (k: "views" | "engagement" | "likes" | "comments" | "shares") => rows.reduce((a, r) => a + r[k], 0);
@@ -152,7 +155,7 @@ export function totals(rows: RecordRow[]): Totals {
     likes: sum("likes"),
     comments: sum("comments"),
     shares: sum("shares"),
-    engagementRatePct: views ? round((engagement / views) * 100) : null,
+    engagementRatePct: views ? round((rateEngagement(rows) / views) * 100) : null,
     viewsPerPost: posts ? round(views / posts, 1) : null,
     engagementPerPost: posts ? round(engagement / posts, 1) : null,
     medianViews: posts ? median(rows.map((r) => r.views)) : null,

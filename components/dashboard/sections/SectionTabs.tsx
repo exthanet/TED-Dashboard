@@ -1,15 +1,16 @@
 "use client";
 
+import type { Tab } from "@/lib/dashboard/pageFilters";
 import { BadgeDollarSign, LayoutDashboard } from "lucide-react";
 import { ProgramPicker } from "@/components/dashboard/shared/ProgramPicker";
 
 interface SectionTabsProps {
-  activeTab: "overview" | "platform" | "programs" | "search" | "trending" | "revenue" | "affiliate" | "growth" | "quality" | "thumbnail" | "youtube" | "acc" | "advice" | "help" | "monthly" | "followers" | "website";
+  activeTab: Tab;
   onTabChange: (tab: "overview" | "revenue" | "affiliate") => void;
   /** Revenue and Affiliate tabs (permission "revenue"). */
   canRevenue?: boolean;
   /** The รายการ filter, shown first in the bar on pages that use the filters (not on รวมรายการ). */
-  program?: { value: string; onChange: (v: string) => void; options: string[]; uncheckAll?: string } | null;
+  program?: { value: string; onChange: (v: string) => void; options: string[]; only?: readonly string[]; uncheckAll?: string } | null;
 }
 
 export function SectionTabs({
@@ -20,7 +21,7 @@ export function SectionTabs({
 }: SectionTabsProps) {
   return (
     <nav className="top-tab-bar" aria-label="Dashboard sections">
-      {program && <ProgramPicker value={program.value} onChange={program.onChange} options={program.options} uncheckAll={program.uncheckAll} />}
+      {program && <ProgramPicker value={program.value} onChange={program.onChange} options={program.options} only={program.only} uncheckAll={program.uncheckAll} />}
       <div className="top-tabs-group scrollbar-hide">
         <button
           type="button"

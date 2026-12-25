@@ -17,7 +17,7 @@
 | ตารางเปรียบเทียบ การเรียงและเปลี่ยนหน้า             | `components/dashboard/sections/CompareTable.tsx`                               |
 | หน้าต่างนำเข้า Excel/CSV และ Google Sheets          | `components/dashboard/sections/DataSourceModal.tsx`                            |
 | หน้าต่างสถานะ API Sync                              | `components/dashboard/sections/IntegrationsModal.tsx`                          |
-| Affiliate และ TV Zone Map                           | `components/dashboard/AffiliateReport.tsx`, `TvRatingChoropleth.tsx`           |
+| Affiliate และหน้า TV Rating                         | `components/dashboard/AffiliateReport.tsx`, `sections/TvRatingPage.tsx`           |
 | การ์ด ตัวเลือก สถานะว่าง หัวตาราง                   | `components/dashboard/shared/`                                                 |
 | Tooltip และกราฟวงกลมที่ใช้ร่วมกัน                   | `components/dashboard/charts/`                                                 |
 | state, การกรองข้อมูล, สูตร KPI, การนำเข้าและ export | `hooks/useDashboard.ts`                                                        |

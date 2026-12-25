@@ -36,12 +36,18 @@ function Logo({ name }: { name: string }) {
   );
 }
 
-/** `uncheckAll`: what unticking ทั้งหมด picks (the dashboard's default program). */
-export function ProgramPicker({ value, onChange, options, uncheckAll }: { value: string; onChange: (v: string) => void; options: string[]; uncheckAll?: string }) {
+/**
+ * `only`: the programs this page has; the others are listed but can't be ticked.
+ * `uncheckAll`: what unticking ทั้งหมด picks (the dashboard's default program).
+ */
+export function ProgramPicker({ value, onChange, options: all, only, uncheckAll }: { value: string; onChange: (v: string) => void; options: string[]; only?: readonly string[]; uncheckAll?: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const list = programList(value);
+  const options = only ? all.filter((o) => only.includes(o)) : all;
+  const others = only ? all.filter((o) => !only.includes(o)) : [];
   const picked = list || options;
+  const every = options.length > 0 && options.every((o) => picked.includes(o));
 
   useEffect(() => {
     if (!open) return;
@@ -55,7 +61,7 @@ export function ProgramPicker({ value, onChange, options, uncheckAll }: { value:
     };
   }, [open]);
 
-  const toggle = (o: string) => onChange(programValue(picked.includes(o) ? picked.filter((x) => x !== o) : [...picked, o], options));
+  const toggle = (o: string) => onChange(programValue(picked.includes(o) ? picked.filter((x) => x !== o) : [...picked, o], all));
 
   // The button: one program = its logo; several = up to three logos stacked; all = "ทุกรายการ".
   const face = !list ? (
@@ -84,11 +90,11 @@ export function ProgramPicker({ value, onChange, options, uncheckAll }: { value:
           <label className="pp-row pp-all-row">
             <input
               type="checkbox"
-              checked={!list}
+              checked={every}
               ref={(el) => {
-                if (el) el.indeterminate = !!list && list.length > 0;
+                if (el) el.indeterminate = !every && picked.length > 0;
               }}
-              onChange={() => onChange(list ? "ALL" : uncheckAll && options.includes(uncheckAll) ? uncheckAll : PROGRAM_NONE)}
+              onChange={() => onChange(!every ? "ALL" : uncheckAll && options.includes(uncheckAll) ? uncheckAll : PROGRAM_NONE)}
             />
             <span className="lp-logo pp-logo pp-all" aria-hidden="true">
               ALL
@@ -107,12 +113,19 @@ export function ProgramPicker({ value, onChange, options, uncheckAll }: { value:
                 className="pp-only"
                 onClick={(e) => {
                   e.preventDefault();
-                  onChange(programValue([o], options));
+                  onChange(programValue([o], all));
                   setOpen(false);
                 }}
               >
                 เฉพาะ
               </button>
+            </label>
+          ))}
+          {others.map((o) => (
+            <label key={o} className="pp-row pp-off" title="ไม่มีข้อมูลของรายการนี้ในหน้านี้">
+              <input type="checkbox" checked={false} disabled readOnly />
+              <Logo name={o} />
+              <span className="pp-name">{o}</span>
             </label>
           ))}
         </div>

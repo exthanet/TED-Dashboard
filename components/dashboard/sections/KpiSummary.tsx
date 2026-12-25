@@ -32,7 +32,8 @@ export function KpiSummary({
   setCompareEnd,
   dataFirstDate,
   kpiTrend,
-}: Pick<
+  onOpenTv,
+}: { /** The TV cards open the TV Rating page. */ onOpenTv?: () => void } & Pick<
   DashboardModel,
   | "tvMode"
   | "performanceFiltered"
@@ -149,6 +150,8 @@ export function KpiSummary({
           all={all && compact(all.tvAudience)}
           icon={<Tv />}
           label="ผู้ชม TV"
+          onOpen={onOpenTv}
+          openLabel="เปิดหน้า TV Rating"
           value={compact(metrics.tvAudience)}
           spark={spark(kpiTrend.tv, TV_COLOR, "ผู้ชม TV")}
           detail={`รวม 2 ช่อง (One31 + GMM25) · ${num(metrics.tvBroadcastDays)} วันออกอากาศ · เฉลี่ย ${num(Math.round(metrics.tvAudiencePerDay))} คน/วันออกอากาศ`}
@@ -157,6 +160,8 @@ export function KpiSummary({
           tone="plain"
           icon={<Gauge />}
           label="TV Rating เฉลี่ย"
+          onOpen={onOpenTv}
+          openLabel="เปิดหน้า TV Rating"
           value={
             <span className="kpi-pair">
               <span>
@@ -169,7 +174,7 @@ export function KpiSummary({
               </span>
             </span>
           }
-          detail={`One31 ${num(metrics.one31Episodes)} ตอน · GMM25 ${num(metrics.gmm25Episodes)} ตอน · เฉลี่ยแยกแต่ละช่อง`}
+          detail={`One31 ${num(metrics.one31Episodes)} ตอน · GMM25 ${num(metrics.gmm25Episodes)} ตอน · กดเพื่อดูแยกพื้นที่และคู่แข่ง`}
         />
       </section>
 

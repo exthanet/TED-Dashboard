@@ -43,7 +43,10 @@ export function DashboardFilters({
   onSearch,
   busy = false,
   programLocked = false,
+  datesOnly = false,
 }: {
+  /** The page's numbers have no platform, clip type or topic (PAGE_FILTERS "dates"): only รายการ and วันเดือนปี. */
+  datesOnly?: boolean;
   /** The page shows every program (รวมรายการ): the program filter is locked. */
   programLocked?: boolean;
   /** Enter in the search box / the button beside it: open รายงาน → ผลการค้นหา. */
@@ -76,7 +79,7 @@ export function DashboardFilters({
   // Today has no numbers until tomorrow morning's sync: the calendar stops at yesterday.
   const yesterday = shiftDay(bangkokToday(), -1);
   // Every filter that is not the default, each with its own ×; search terms one by one.
-  const terms = searchTerms(search);
+  const terms = datesOnly ? [] : searchTerms(search);
   const chips: { key: string; label: string; clear: () => void }[] = [
     ...terms.map((t) => ({
       key: `q-${t}`,
@@ -84,13 +87,14 @@ export function DashboardFilters({
       clear: () => setSearch(terms.filter((x) => x !== t).join(", ")),
     })),
     ...(!programLocked && program !== DEFAULT_PROGRAM ? [{ key: "program", label: `รายการ: ${programLabel(program)}`, clear: () => setProgram(DEFAULT_PROGRAM) }] : []),
-    ...(platform !== "ALL" ? [{ key: "platform", label: `แพลตฟอร์ม: ${platform}`, clear: () => setPlatform("ALL") }] : []),
-    ...(vdoType !== "ALL" ? [{ key: "vdo", label: `VDO Type: ${vdoType}`, clear: () => setVdoType("ALL") }] : []),
-    ...(topicType !== "ALL" ? [{ key: "topic", label: `Topic Type: ${topicType}`, clear: () => setTopicType("ALL") }] : []),
+    ...(!datesOnly && platform !== "ALL" ? [{ key: "platform", label: `แพลตฟอร์ม: ${platform}`, clear: () => setPlatform("ALL") }] : []),
+    ...(!datesOnly && vdoType !== "ALL" ? [{ key: "vdo", label: `VDO Type: ${vdoType}`, clear: () => setVdoType("ALL") }] : []),
+    ...(!datesOnly && topicType !== "ALL" ? [{ key: "topic", label: `Topic Type: ${topicType}`, clear: () => setTopicType("ALL") }] : []),
   ];
   const clearAll = () => {
-    setSearch("");
     setProgram(DEFAULT_PROGRAM);
+    if (datesOnly) return;
+    setSearch("");
     setPlatform("ALL");
     setVdoType("ALL");
     setTopicType("ALL");
@@ -99,7 +103,7 @@ export function DashboardFilters({
     <>
       {/* Phones keep only รายการ and วันเดือนปี; app/dashboard.tsx resets the rest */}
       {/* รายการ sits in the top bar (SectionTabs → ProgramPicker); รวมรายการ shows it here, locked. */}
-      <div className={`topbar ${programLocked ? "" : "no-program"}`}>
+      <div className={`topbar ${programLocked ? "" : "no-program"} ${datesOnly ? "dates-only" : ""}`}>
         {programLocked && (
           <SelectBox label="รายการทั้งหมด" value={program} onChange={setProgram} options={options.programs} locked="ทุกรายการ (หน้านี้แสดงทุกรายการ)" />
         )}
@@ -137,6 +141,8 @@ export function DashboardFilters({
             />
           </div>
         </div>
+        {!datesOnly && (
+          <>
         <SelectBox
           className="mobile-hide"
           label="Cross Platform"
@@ -181,6 +187,8 @@ export function DashboardFilters({
             </button>
           )}
         </label>
+          </>
+        )}
       </div>
       {(chips.length > 0 || busy) && (
         <div className="active-filters" aria-label="ตัวกรองที่ใช้อยู่">

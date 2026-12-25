@@ -595,3 +595,7 @@
 @media (hover: none) {
   .series-totals .series-total-pick em { opacity: 1; }
 }
+
+/* Pages with only รายการ and วันเดือนปี (lib/dashboard/pageFilters.ts "dates"). */
+.topbar.dates-only { grid-template-columns: minmax(0, 560px); }
+.topbar.dates-only .date-filter { grid-column: auto; }

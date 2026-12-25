@@ -1,7 +1,6 @@
 "use client";
 import { dashboardAsset, isStaticHost } from "@/lib/dashboard/hosting";
 import { programList, programMatches } from "@/lib/dashboard/programFilter";
-import { autoGrain, tvAudienceTrend, tvEpisodes as episodesOf } from "@/lib/dashboard/tvTrend";
 import {
   loadMasterDataFromFirebase,
   saveMasterDataToFirebase,
@@ -160,7 +159,6 @@ export function useDashboard(enabled = true) {
   const terms = useMemo(() => searchTerms(search), [search]);
   const [topTopicType, setTopTopicType] = useState("ALL");
   const [grain, setGrain] = useState<"day" | "month" | "year">("day");
-  const [ratingGrain, setRatingGrain] = useState<"day" | "month" | "year">("day");
   const fileRef = useRef<HTMLInputElement>(null);
   const [executiveChartType, setExecutiveChartType] = useState<"line" | "bar" | "area" | "pct">(
     "line",
@@ -690,85 +688,6 @@ export function useDashboard(enabled = true) {
         .slice(0, 5),
     [performanceFiltered, tvMode],
   );
-  // TV Overview: a range longer than a month opens month by month (the buttons still switch).
-  useEffect(() => setRatingGrain(autoGrain(startDate, endDate)), [startDate, endDate]);
-  const rating = useMemo(() => {
-    const m = new Map<
-      string,
-      {
-        date: string;
-        total: number;
-        bkk: number;
-        urban: number;
-        bu: number;
-        rural: number;
-        count: number;
-      }
-    >();
-    // Averages only over broadcasts that have a rating; a pending (0) row
-    // would otherwise pull the average down.
-    filtered
-      .filter((r) => r.ratingTotal > 0)
-      .forEach((r) => {
-        const key =
-          ratingGrain === "year"
-            ? r.date.slice(0, 4)
-            : ratingGrain === "month"
-              ? r.date.slice(0, 7)
-              : r.date;
-        const x = m.get(key) || {
-          date: key,
-          total: 0,
-          bkk: 0,
-          urban: 0,
-          bu: 0,
-          rural: 0,
-          count: 0,
-        };
-        x.total += r.ratingTotal;
-        x.bkk += r.ratingBkk;
-        x.urban += r.ratingUrban;
-        x.bu += r.ratingBkkUrban;
-        x.rural += r.ratingRural;
-        x.count++;
-        m.set(key, x);
-      });
-    return [...m.values()]
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(ratingGrain === "day" ? -31 : -24)
-      .map((x) => ({
-        date: x.date,
-        Total: x.count ? x.total / x.count : 0,
-        "15+BKK": x.count ? x.bkk / x.count : 0,
-        "15+URBAN": x.count ? x.urban / x.count : 0,
-        "15+BKK&URBAN": x.count ? x.bu / x.count : 0,
-        "15+RURAL": x.count ? x.rural / x.count : 0,
-      }));
-  }, [filtered, ratingGrain]);
-  // Same grain as TV Rating Score; a month or year point = average audience per episode.
-  const tvAudience = useMemo(() => tvAudienceTrend(filtered, ratingGrain), [filtered, ratingGrain]);
-  const tvRatingBreakdown = useMemo(() => {
-    const m = new Map<string, { program: string; channel: string; rating: number; audience: number; episodes: number }>();
-    // Each merged TV row carries both channels; split them back so every line
-    // pairs a channel's rating with that channel's own audience.
-    const add = (program: string, channel: string, rating: number, audience: number) => {
-      if (rating <= 0 && audience <= 0) return;
-      const key = `${program}|${channel}`;
-      const x = m.get(key) || { program, channel, rating: 0, audience: 0, episodes: 0 };
-      x.rating += rating;
-      x.audience += audience;
-      x.episodes += 1;
-      m.set(key, x);
-    };
-    filtered.filter((r) => r.platform === "TV" || r.ratingTotal > 0).forEach((r) => {
-      add(r.program, "One31", r.ratingTotal, r.audienceTotal);
-      add(r.program, "GMM25", r.gmmRating, r.gmmAudience);
-    });
-    return [...m.values()].map((x) => ({ ...x, rating: x.episodes ? x.rating / x.episodes : 0 })).sort((a, b) => b.audience - a.audience);
-  }, [filtered]);
-  // TV Rating รายเทป: every episode in the date filter, newest first.
-  const tvEpisodes = useMemo(() => episodesOf(filtered), [filtered]);
-
   const compare = useMemo(() => {
     type Cluster = Omit<CompareRow, "tvAudience" | "online" | "total" | "posts"> & {
       posts: RecordRow[];
@@ -957,33 +876,6 @@ export function useDashboard(enabled = true) {
         .sort((a, b) => (b.top?.views || 0) - (a.top?.views || 0)),
     [digitalFiltered],
   );
-  const provinceRating = useMemo(() => {
-    const tv = filtered.filter((r) => r.ratingTotal > 0);
-    const count = tv.length || 1;
-    const totals = [
-      {
-        zone: "15+BKK",
-        rating: tv.length ? tv.reduce((a, r) => a + r.ratingBkk, 0) / count : 0,
-        source: "15+BKK",
-      },
-      {
-        zone: "15+BKK&URBAN",
-        rating: tv.length ? tv.reduce((a, r) => a + r.ratingBkkUrban, 0) / count : 0,
-        source: "15+BKK&URBAN",
-      },
-      {
-        zone: "15+URBAN",
-        rating: tv.length ? tv.reduce((a, r) => a + r.ratingUrban, 0) / count : 0,
-        source: "15+URBAN",
-      },
-      {
-        zone: "15+RURAL",
-        rating: tv.length ? tv.reduce((a, r) => a + r.ratingRural, 0) / count : 0,
-        source: "15+RURAL",
-      },
-    ];
-    return totals;
-  }, [filtered]);
   // Trend windows (30 vs previous 30 days, last 90 days) look back past the
   // selected start date, so they use every filter except the start date.
   // Otherwise the previous window is always empty and growth reads +100%.
@@ -1465,8 +1357,6 @@ export function useDashboard(enabled = true) {
     setTopTopicType,
     grain,
     setGrain,
-    ratingGrain,
-    setRatingGrain,
     fileRef,
     executiveChartType,
     setExecutiveChartType,
@@ -1506,10 +1396,6 @@ export function useDashboard(enabled = true) {
     topSource,
     top,
     best,
-    rating,
-    tvAudience,
-    tvRatingBreakdown,
-    tvEpisodes,
     compare,
     compareSorted,
     compareTotals,
@@ -1519,7 +1405,6 @@ export function useDashboard(enabled = true) {
     compareRows,
     sortCompare,
     platformAnalysis,
-    provinceRating,
     topicTrend,
     q4Plan,
     insights,

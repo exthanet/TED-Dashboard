@@ -6,6 +6,7 @@
 - `shared/` — การ์ด ตัวเลือก สถานะว่าง และหัวตารางที่ใช้ร่วมกัน
 - `charts/` — Tooltip และกราฟวงกลมที่ใช้ร่วมกัน
 - `AffiliateReport.tsx` — รายงาน Affiliate Program
-- `TvRatingChoropleth.tsx` — แผนที่ Rating ตาม Audience Zone
+- `sections/AskSection.tsx` — หน้าค้นหา พิมพ์ถามเพื่อหาและคำนวณข้อมูล
+- `sections/TvRatingPage.tsx` — หน้า TV Rating (2 รายการ 2 ช่อง แยกพื้นที่ คู่แข่ง รายเทป)
 
 State และคำสั่งต่าง ๆ อยู่ใน `hooks/useDashboard.ts` ส่วน `app/dashboard.tsx` ประกอบหน้าจอจาก components เหล่านี้
