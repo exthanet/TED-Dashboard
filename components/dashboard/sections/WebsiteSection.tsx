@@ -133,13 +133,21 @@ function tabFromFilter(program?: string): string {
   return hits.length === 1 ? hits[0] : KW_ALL;
 }
 
+/** The site shown when the page opens. */
+const DEFAULT_SITE = "terodigital";
 const hasGa = (s: Site) => s.daily.some((d) => d.rawViews !== undefined);
 
 export function WebsiteSection({ program }: { program?: string }) {
   const { sites, failed } = useWebsites();
   const [kwTab, setKwTab] = useState(() => tabFromFilter(program));
-  const [site, setSite] = useState("all");
-  useEffect(() => setKwTab(tabFromFilter(program)), [program, site]);
+  const [picked, setSite] = useState(DEFAULT_SITE);
+  // The default site may not be connected (or not loaded yet): every site then.
+  const site = sites?.some((s) => s.id === picked) ? picked : "all";
+  useEffect(() => {
+    const t = tabFromFilter(program);
+    // Hitzradio has a site of its own: its tab is empty on terodigital.com.
+    setKwTab(site === DEFAULT_SITE && OWN_SITE_PROGRAMS.includes(t) ? KW_ALL : t);
+  }, [program, site]);
   const [kwSort, setKwSort] = useState<KwSort>("clicks");
   const [kwDir, setKwDir] = useState<"asc" | "desc">("desc");
   const sortKw = (c: KwSort) => {
@@ -267,7 +275,7 @@ export function WebsiteSection({ program }: { program?: string }) {
         {gscLast ? ` (Search Console ถึง ${thDay(gscLast)})` : ""} · อัปเดตทุกเช้า{filtered.length ? ` · ตัวเลข GA4 ของ ${filtered.map((s) => s.name).join(", ")} ไม่รวมคนเข้าจาก${BOTS} ซึ่งเกือบทั้งหมดเป็นบอท มียอดดิบกำกับไว้` : ""} · วันล่าสุดอาจเพิ่มขึ้นอีกเล็กน้อยในวันถัดไป
       </p>
       <div className="website-head">
-        <LogoPicker items={items} value={items.some((x) => x.id === site) ? site : "all"} onChange={setSite} label="เว็บไซต์" size="lg" />
+        <LogoPicker items={items} value={site} onChange={setSite} label="เว็บไซต์" size="lg" />
       </div>
       {/* Same as the overview's filter: a menu of ranges, and the range itself opens a calendar ("กำหนดเอง"). */}
       <div className="website-dates">
