@@ -20,7 +20,6 @@ import {
   Layers,
   LayoutList,
   Search,
-  Share2,
   Globe2,
   Hash,
   LayoutDashboard,
@@ -59,30 +58,29 @@ interface DashboardSidebarProps extends Pick<DashboardModel, "menuOpen" | "setMe
   onLogout?: () => void;
 }
 
-type NavItem = { id: string; label: string; icon: ReactNode; tab?: Tab; adminOnly?: boolean; perm?: Perm; /** A folding item (Social media): its sub-items, hidden at first. */ children?: NavItem[]; /** A small heading shown above this sub-item (e.g. วิเคราะห์เชิงลึก). */ heading?: string };
+type NavItem = { id: string; label: string; icon: ReactNode; tab?: Tab; adminOnly?: boolean; perm?: Perm; /** An item with sub-items (ภาพรวม): a click opens its own page and unfolds them; the arrow folds them. */ children?: NavItem[]; /** A small heading shown above this sub-item (e.g. วิเคราะห์เชิงลึก). */ heading?: string };
 
 const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean }[] = [
   {
     id: "reports",
     label: "รายงาน",
     items: [
-      { id: "overview", label: "ภาพรวม", icon: <LayoutDashboard /> },
       { id: "ask", label: "ค้นหา", icon: <Search />, tab: "ask" },
-      { id: "followers", label: "ผู้ติดตาม", icon: <UsersRound />, tab: "followers" },
       {
-        id: "social",
-        label: "Social media",
-        icon: <Share2 />,
+        id: "overview",
+        label: "ภาพรวม",
+        icon: <LayoutDashboard />,
         children: [
-          { id: "search-results", label: "ผลการค้นหา", icon: <Search />, tab: "search" },
+          // Sections of the overview page, then the online pages that used to sit under Social media.
           { id: "ranking", label: "Ranking ดี/แย่", icon: <ListOrdered /> },
           { id: "ai-analysis", label: "Executive Analysis", icon: <Lightbulb /> },
           { id: "platforms", label: "แพลตฟอร์ม", icon: <BarChart3 /> },
-          { id: "program-report", label: "รวมรายการ", icon: <LayoutList />, tab: "programs" },
-          { id: "trending-hashtags", label: "Trending Hashtag", icon: <Hash />, tab: "trending" },
           { id: "topics", label: "ประเภทเนื้อหา", icon: <Sparkles /> },
           { id: "best", label: "Top 10 ประเด็น", icon: <Trophy /> },
           { id: "compare", label: "ผลงานรายเทป", icon: <FileSpreadsheet /> },
+          { id: "search-results", label: "ผลการค้นหา", icon: <Search />, tab: "search", heading: "รายงานแยกหน้า" },
+          { id: "program-report", label: "รวมรายการ", icon: <LayoutList />, tab: "programs" },
+          { id: "trending-hashtags", label: "Trending Hashtag", icon: <Hash />, tab: "trending" },
           { id: "monthly-report", label: "รายงานรายเดือน", icon: <Presentation />, tab: "monthly", perm: "monthlyReport" },
           // วิเคราะห์เชิงลึก: analysis pages, each behind its own permission.
           { id: "platform-report", label: "รายงานรวมแพลตฟอร์ม", icon: <Layers />, tab: "platform", heading: "วิเคราะห์เชิงลึก" },
@@ -93,6 +91,7 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
           { id: "advice", label: "คำแนะนำ", icon: <ListChecks />, tab: "advice", perm: "advanced" },
         ],
       },
+      { id: "followers", label: "ผู้ติดตาม", icon: <UsersRound />, tab: "followers" },
       { id: "rating", label: "TV Rating", icon: <Tv />, tab: "tv" },
       { id: "website", label: "เว็บไซต์", icon: <Globe2 />, tab: "website" },
     ],
@@ -187,7 +186,7 @@ export function DashboardSidebar({
       /* storage unavailable: all groups open */
     }
   }, []);
-  // `startsClosed`: an item folded until opened (Social media); groups start open.
+  // `startsClosed`: an item folded until opened (ภาพรวม); groups start open.
   const toggleGroup = (id: string, startsClosed = false) =>
     setCollapsed((c) => {
       const next = { ...c, [id]: startsClosed ? c[id] === false : !c[id] };
@@ -288,15 +287,18 @@ export function DashboardSidebar({
     window.setTimeout(() => jump(switching), 0);
   };
   const isActive = (item: NavItem): boolean =>
-    item.children ? item.children.some(isActive) : item.tab ? activeTab === item.tab : activeTab === "overview" && section === item.id;
-  // Folding items (Social media) start closed; they open by a click (remembered with the groups).
+    item.tab ? activeTab === item.tab : activeTab === "overview" && section === item.id;
+  // Folding items (ภาพรวม) start closed; they open by a click (remembered with the groups).
   const subOpen = (item: NavItem) => collapsed[`sub:${item.id}`] === false;
-  const link = (item: NavItem) => (
+  const link = (item: NavItem, active = isActive(item)) => (
     <a
       key={item.id}
       href={item.tab ? undefined : `#${item.id}`}
-      className={isActive(item) ? "active" : ""}
-      onClick={(e) => go(item, e)}
+      className={active ? "active" : ""}
+      onClick={(e) => {
+        if (item.children && !subOpen(item)) toggleGroup(`sub:${item.id}`, true);
+        go(item, e);
+      }}
       role={item.tab ? "button" : undefined}
     >
       {item.icon}
@@ -339,18 +341,18 @@ export function DashboardSidebar({
                   {g.items.filter(allowed).map((item) =>
                     item.children ? (
                       <div key={item.id}>
-                        <a
-                          role="button"
-                          tabIndex={0}
-                          className={`sidebar-parent ${!subOpen(item) && isActive(item) ? "active" : ""}`}
-                          aria-expanded={subOpen(item)}
-                          onClick={() => toggleGroup(`sub:${item.id}`, true)}
-                          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggleGroup(`sub:${item.id}`, true))}
-                        >
-                          {item.icon}
-                          {item.label}
-                          <ChevronDown className="sub-chevron" />
-                        </a>
+                        <div className="sidebar-parent">
+                          {link(item, isActive(item) || (!subOpen(item) && item.children.some(isActive)))}
+                          <button
+                            type="button"
+                            className="sidebar-fold"
+                            aria-expanded={subOpen(item)}
+                            aria-label={`${subOpen(item) ? "ยุบ" : "ขยาย"}เมนูย่อย${item.label}`}
+                            onClick={() => toggleGroup(`sub:${item.id}`, true)}
+                          >
+                            <ChevronDown className={subOpen(item) ? "" : "folded"} />
+                          </button>
+                        </div>
                         {subOpen(item) && (
                           <div className="sidebar-sub">
                             {item.children.filter(allowed).map((c) =>

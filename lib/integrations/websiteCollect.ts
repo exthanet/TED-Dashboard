@@ -1,6 +1,8 @@
 // เว็บไซต์: one website's numbers from GA4 (Data API) and Search Console (Search Analytics API),
 // read with the sync's service account (Viewer in GA4, Restricted in Search Console).
-// Read-only; the caller decides where the result goes (a local file now, Firestore later).
+// Read-only; lib/integrations/websiteStore.ts keeps the result in Firestore.
+//
+// GA4 numbers leave out EXCLUDED_COUNTRIES (bot visits); rawViews / rawSessions keep GA4's own totals.
 //
 // Relative imports only: scripts run this file directly with Node.
 
@@ -15,6 +17,33 @@ export interface WebsiteConfig {
 
 type Fetcher = typeof fetch;
 
+/**
+ * Countries left out of the GA4 numbers: their visits are bots (Nov–Dec 2026: 82% of sessions,
+ * 0% engaged, about one second long). Real visitors from there are left out too; the raw totals are kept.
+ */
+export const EXCLUDED_COUNTRIES = [
+  { id: "SG", name: "สิงคโปร์" },
+  { id: "CN", name: "จีน" },
+];
+const PEOPLE = { notExpression: { filter: { fieldName: "countryId", inListFilter: { values: EXCLUDED_COUNTRIES.map((c) => c.id) } } } };
+
+export interface Article {
+  path: string;
+  title: string;
+  views: number;
+  users: number;
+  avgSeconds: number;
+}
+export interface ArticleSection {
+  section: string;
+  /** Articles with at least one view, and how many of them had exactly one. */
+  total: number;
+  oneView: number;
+  top: Article[];
+  /** Least viewed first; same views: fewest users, then the shortest reading time. */
+  bottom: Article[];
+}
+
 /** One range of a report: totals, and the lists shown under the cards. */
 export interface WebsiteRange {
   from: string;
@@ -22,6 +51,9 @@ export interface WebsiteRange {
   ga?: {
     views: number;
     sessions: number;
+    /** GA4's own totals, bots included. */
+    rawViews: number;
+    rawSessions: number;
     users: number;
     newUsers: number;
     engagementRate: number;
@@ -30,6 +62,8 @@ export interface WebsiteRange {
     types: { name: string; views: number }[];
     topPages: { path: string; title: string; views: number; users: number; avgSeconds: number; source: string }[];
     aiSources: { source: string; sessions: number }[];
+    /** Articles (หัวข้อข่าว) by section: the most and least viewed ones. */
+    articles?: ArticleSection[];
   };
   gsc?: {
     clicks: number;
@@ -40,7 +74,7 @@ export interface WebsiteRange {
     topPages: { page: string; clicks: number; impressions: number; ctr: number; position: number }[];
     /** Keywords by the program whose page they lead to (see websiteProgram). */
     programQueries?: { program: string; query: string; clicks: number; impressions: number; position: number }[];
-    /** Per program: how many keywords, clicks and impressions in all (the list above keeps the top 50 each). */
+    /** Per program: how many keywords, clicks and impressions in all (every one of them is in the list above). */
     programTotals?: { program: string; keywords: number; clicks: number; impressions: number }[];
   };
 }
@@ -49,6 +83,8 @@ export interface WebsiteDay {
   date: string;
   views?: number;
   sessions?: number;
+  rawViews?: number;
+  rawSessions?: number;
   aiSessions?: number;
   clicks?: number;
   impressions?: number;
@@ -88,6 +124,62 @@ export function websiteProgram(page: string, query = ""): string {
   return BRAND_QUERY.test(query) || path === "/" ? WEBSITE_BRAND : "";
 }
 
+const decoded = (v: string) => {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
+};
+const SECTIONS: Record<string, string> = { thediscussion: "ถกไม่เถียง", "money-guru": "เงินทองของจริง", moneyguru: "เงินทองของจริง", kidsfun: "Kidsfun", pr: "PR" };
+/** Listings and archives, not articles. */
+const NOT_ARTICLE = /^\/(category|tag|author|page|feed|search|404|wp-[^/]*|\d{4})(\/|$)|\/(page|feed)(\/|$)/i;
+
+/** An article's headline without the site's name at the end. */
+export const headline = (title: string) => {
+  let t = title.trim();
+  for (let i = 0; i < 2; i++) t = t.replace(/\s+[-–|]\s+[^-–|]*(tero|เทโร|เงินทองของจริง|archives)[^-–|]*$/i, "").trim() || t;
+  return t;
+};
+
+/** The most and least viewed articles per section, from GA4's rows per page (one page can come with several titles). */
+export function articleSections(rows: { path: string; title: string; views: number; users: number; seconds: number }[], keep = 10): ArticleSection[] {
+  const pages = new Map<string, { path: string; title: string; best: number; views: number; users: number; seconds: number }>();
+  for (const r of rows) {
+    const path = r.path.split("?")[0].replace(/\/*$/, "/");
+    if (NOT_ARTICLE.test(path) || path.split("/").filter(Boolean).length < 2 || /page not found|ไม่พบหน้า/i.test(r.title)) continue;
+    const x = pages.get(path) || { path, title: "", best: -1, views: 0, users: 0, seconds: 0 };
+    if (r.views > x.best) Object.assign(x, { title: r.title, best: r.views });
+    x.views += r.views;
+    x.users += r.users;
+    x.seconds += r.seconds;
+    pages.set(path, x);
+  }
+  // A page with articles under it is a listing (/kidsfun/parenting/).
+  const parents = new Set<string>();
+  for (const path of pages.keys()) {
+    const seg = path.split("/").filter(Boolean);
+    for (let i = 1; i < seg.length; i++) parents.add(`/${seg.slice(0, i).join("/")}/`);
+  }
+  const bySection = new Map<string, Article[]>();
+  for (const x of pages.values()) {
+    if (x.views < 1 || parents.has(x.path)) continue;
+    const section = SECTIONS[x.path.split("/")[1].toLowerCase()] || "ข่าวอื่น ๆ";
+    bySection.set(section, [...(bySection.get(section) || []), { path: x.path, title: headline(x.title) || decoded(x.path), views: x.views, users: x.users, avgSeconds: x.users ? Math.round(x.seconds / x.users) : 0 }]);
+  }
+  return [...bySection]
+    .map(([section, list]) => ({
+      section,
+      total: list.length,
+      oneView: list.filter((a) => a.views === 1).length,
+      top: [...list].sort(mostViewed).slice(0, keep),
+      bottom: [...list].sort(leastViewed).slice(0, keep),
+    }))
+    .sort((a, b) => b.total - a.total);
+}
+export const mostViewed = (a: Article, b: Article) => b.views - a.views || b.users - a.users || b.avgSeconds - a.avgSeconds;
+export const leastViewed = (a: Article, b: Article) => -mostViewed(a, b);
+
 const num = (v: unknown) => Number(v) || 0;
 const day = (v: string) => (/^\d{8}$/.test(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : v);
 
@@ -119,17 +211,19 @@ export async function collectRange(site: WebsiteConfig, from: string, to: string
   const dateRanges = [{ startDate: from, endDate: to }];
   if (site.ga4Property && tokens.ga) {
     const p = site.ga4Property;
-    const [tot, ch, pages, src] = await Promise.all([
-      gaReport(fetcher, tokens.ga, p, { dateRanges, metrics: [{ name: "screenPageViews" }, { name: "sessions" }, { name: "totalUsers" }, { name: "newUsers" }, { name: "engagementRate" }] }),
-      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensions: [{ name: "sessionDefaultChannelGroup" }], metrics: [{ name: "sessions" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 12 }),
+    const [raw, tot, ch, pages, src] = await Promise.all([
+      gaReport(fetcher, tokens.ga, p, { dateRanges, metrics: [{ name: "screenPageViews" }, { name: "sessions" }] }),
+      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: PEOPLE, metrics: [{ name: "screenPageViews" }, { name: "sessions" }, { name: "totalUsers" }, { name: "newUsers" }, { name: "engagementRate" }] }),
+      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: PEOPLE, dimensions: [{ name: "sessionDefaultChannelGroup" }], metrics: [{ name: "sessions" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 12 }),
       gaReport(fetcher, tokens.ga, p, {
         dateRanges,
+        dimensionFilter: PEOPLE,
         dimensions: [{ name: "pagePath" }, { name: "pageTitle" }],
         metrics: [{ name: "screenPageViews" }, { name: "totalUsers" }, { name: "userEngagementDuration" }],
         orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }],
-        limit: 500,
+        limit: 10000,
       }),
-      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensions: [{ name: "sessionSource" }], metrics: [{ name: "sessions" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 1000 }),
+      gaReport(fetcher, tokens.ga, p, { dateRanges, dimensionFilter: PEOPLE, dimensions: [{ name: "sessionSource" }], metrics: [{ name: "sessions" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 1000 }),
     ]);
     const t = tot[0]?.m || [];
     const types = new Map<string, number>();
@@ -138,6 +232,8 @@ export async function collectRange(site: WebsiteConfig, from: string, to: string
     out.ga = {
       views: num(t[0]),
       sessions: num(t[1]),
+      rawViews: num(raw[0]?.m[0]),
+      rawSessions: num(raw[0]?.m[1]),
       users: num(t[2]),
       newUsers: num(t[3]),
       engagementRate: num(t[4]),
@@ -146,6 +242,7 @@ export async function collectRange(site: WebsiteConfig, from: string, to: string
       types: [...types].map(([name, views]) => ({ name, views })).sort((a, b) => b.views - a.views).slice(0, 8),
       topPages: pages.slice(0, top).map((r) => ({ path: r.d[0], title: r.d[1], views: r.m[0], users: r.m[1], avgSeconds: r.m[1] ? r.m[2] / r.m[1] : 0, source: "" })),
       aiSources: ai.map((r) => ({ source: r.d[0], sessions: r.m[0] })).slice(0, 8),
+      articles: articleSections(pages.map((r) => ({ path: r.d[0], title: r.d[1], views: r.m[0], users: r.m[1], seconds: r.m[2] }))),
     };
   }
   if (site.gscSite && tokens.gsc) {
@@ -154,7 +251,7 @@ export async function collectRange(site: WebsiteConfig, from: string, to: string
       gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, rowLimit: 1 }),
       gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, dimensions: ["query"], rowLimit: top }),
       gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, dimensions: ["page"], rowLimit: top }),
-      gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, dimensions: ["query", "page"], rowLimit: 5000 }),
+      gscQuery(fetcher, tokens.gsc, site.gscSite, { ...base, dimensions: ["query", "page"], rowLimit: 25000 }),
     ]);
     // One keyword can lead to several pages: add up per (program, keyword); position weighted by impressions.
     const byKey = new Map<string, { program: string; query: string; clicks: number; impressions: number; posSum: number }>();
@@ -169,19 +266,17 @@ export async function collectRange(site: WebsiteConfig, from: string, to: string
       x.posSum += r.position * r.impressions;
       byKey.set(k, x);
     }
-    const allProgramQueries = [...byKey.values()]
+    const programQueries = [...byKey.values()]
       .map((x) => ({ program: x.program, query: x.query, clicks: x.clicks, impressions: x.impressions, position: x.impressions ? x.posSum / x.impressions : 0 }))
       .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
     const totals = new Map<string, { program: string; keywords: number; clicks: number; impressions: number }>();
-    for (const x of allProgramQueries) {
+    for (const x of programQueries) {
       const t = totals.get(x.program) || { program: x.program, keywords: 0, clicks: 0, impressions: 0 };
       t.keywords += 1;
       t.clicks += x.clicks;
       t.impressions += x.impressions;
       totals.set(x.program, t);
     }
-    const kept = new Map<string, number>();
-    const programQueries = allProgramQueries.filter((x) => (kept.set(x.program, (kept.get(x.program) || 0) + 1), kept.get(x.program)! <= 50));
     const t = tot[0];
     out.gsc = {
       clicks: t?.clicks || 0,
@@ -203,10 +298,13 @@ export async function collectDaily(site: WebsiteConfig, from: string, to: string
   const at = (d: string) => days.get(d) || (days.set(d, { date: d }), days.get(d)!);
   if (site.ga4Property && tokens.ga) {
     const dateRanges = [{ startDate: from, endDate: to }];
-    const [rows, src] = await Promise.all([
+    const [raw, rows, src] = await Promise.all([
       gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensions: [{ name: "date" }], metrics: [{ name: "screenPageViews" }, { name: "sessions" }], limit: 1000 }),
-      gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensions: [{ name: "date" }, { name: "sessionSource" }], metrics: [{ name: "sessions" }], limit: 100000 }),
+      gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensionFilter: PEOPLE, dimensions: [{ name: "date" }], metrics: [{ name: "screenPageViews" }, { name: "sessions" }], limit: 1000 }),
+      gaReport(fetcher, tokens.ga, site.ga4Property, { dateRanges, dimensionFilter: PEOPLE, dimensions: [{ name: "date" }, { name: "sessionSource" }], metrics: [{ name: "sessions" }], limit: 100000 }),
     ]);
+    // A day with bots only still counts: 0 people.
+    for (const r of raw) Object.assign(at(day(r.d[0])), { views: 0, sessions: 0, aiSessions: 0, rawViews: r.m[0], rawSessions: r.m[1] });
     for (const r of rows) Object.assign(at(day(r.d[0])), { views: r.m[0], sessions: r.m[1] });
     for (const r of src) if (AI_SOURCE.test(r.d[1])) at(day(r.d[0])).aiSessions = (at(day(r.d[0])).aiSessions || 0) + r.m[0];
   }

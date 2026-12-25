@@ -50,3 +50,10 @@ KPI ใช้แถว `Total` จากไฟล์ต้นฉบับ ส่
 - ยกเว้น **ค้นหา** (ใช้ตามคำถาม), **ผู้ติดตาม** และ **เว็บไซต์** (เลือกช่วงวันในหน้าเอง): `own` ไม่มีตัวกรองกลาง
 - ชนิด: `all` = ครบทุกตัวกรอง · `dates` = รายการ + วันเดือนปี · `month` = ข้อมูลมีเป็นรายเดือนเท่านั้น · `none` = ไม่มีข้อมูลให้กรอง
 - `tests/page-filters.test.mjs` จะไม่ผ่านถ้าหน้าใหม่ไม่ได้ลงทะเบียน หรือมีตัวกรองวันที่ของตัวเอง
+
+## เว็บไซต์ (GA4 + Search Console)
+
+- sync รายวันอ่านรายชื่อเว็บจาก `syncSecrets/websites` แล้วเขียน `websiteStats/daily` (รายวันทุกเว็บ) และ `websiteStats/site-{id}` (รายการของแต่ละช่วง) และ `websiteStats/keywords-{id}-{ช่วง}` (คำค้น Google ทุกคำ) เบราว์เซอร์อ่านได้อย่างเดียว
+- เว็บที่ดึงไม่สำเร็จจะใช้ข้อมูลเดิมต่อ และ sync ส่วนอื่นไม่หยุด
+- ตัวเลข GA4 ไม่รวมประเทศใน `EXCLUDED_COUNTRIES` (`lib/integrations/websiteCollect.ts`) เพราะเป็นบอท ยอดดิบเก็บไว้ใน `rawViews` / `rawSessions`
+- เพิ่มเว็บ: ให้สิทธิ์อ่าน GA4 และ Search Console กับ service account ของ sync แล้วรัน `scripts/website-stats.mjs --config=... --setup --write` · ห้ามใส่เลข GA4 property ใน repo

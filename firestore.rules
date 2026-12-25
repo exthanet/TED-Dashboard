@@ -244,6 +244,11 @@ service cloud.firestore {
       allow read: if isActive();
       allow write: if false;
     }
+    // เว็บไซต์: GA4 and Search Console numbers per site, written by the daily sync only.
+    match /websiteStats/{doc} {
+      allow read: if isActive();
+      allow write: if false;
+    }
     // Media Kit: who follows / watches each account (the sync writes it).
     match /audienceStats/{doc} {
       allow read: if isActive();

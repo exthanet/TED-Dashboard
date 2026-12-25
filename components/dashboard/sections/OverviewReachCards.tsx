@@ -1,6 +1,6 @@
 "use client";
 // ภาพรวม, third row: ผู้ติดตาม (the board's accounts, same rules as the ผู้ติดตาม page, for the
-// dashboard's dates and รายการ) and เว็บไซต์ (a sample until GA4 is connected). Each opens its page.
+// dashboard's dates and รายการ) and เว็บไซต์ (GA4 views without bot countries, for the dashboard's dates; not split by รายการ). Each opens its page.
 import { useEffect, useMemo, useState } from "react";
 import { Globe2, UsersRound } from "lucide-react";
 import { Kpi } from "@/components/dashboard/shared/Kpi";
@@ -9,6 +9,7 @@ import { compact, num } from "@/lib/dashboard/format";
 import { programList } from "@/lib/dashboard/programFilter";
 import { PROGRAM_GROUP, followersAt, followersChange, followersOn, groupOf, type AccountStat, type SocialAccount } from "@/lib/dashboard/socialAccounts";
 import { loadAccountStats, loadSocialAccounts } from "@/lib/socialAccountsData";
+import { loadWebsiteDaily, type WebsiteDaily } from "@/lib/websiteData";
 
 const shortDay = (d: string) => (d ? new Intl.DateTimeFormat("th-TH", { timeZone: "UTC", day: "numeric", month: "short", year: "2-digit" }).format(new Date(`${d}T00:00:00Z`)) : "");
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -24,6 +25,27 @@ export function OverviewReachCards({ startDate, endDate, program, onOpen }: { st
       })
       .catch(() => setAccounts([]));
   }, []);
+
+  // undefined = loading; null = could not be read.
+  const [sites, setSites] = useState<WebsiteDaily[] | null | undefined>(undefined);
+  useEffect(() => {
+    loadWebsiteDaily().then(setSites, () => setSites(null));
+  }, []);
+  const w = useMemo(() => {
+    if (!sites?.length || !startDate || !endDate) return null;
+    const byDay = new Map<string, number>();
+    let raw = 0;
+    for (const d of sites.flatMap((x) => x.daily)) {
+      if (d.date < startDate || d.date > endDate || d.views === undefined) continue;
+      byDay.set(d.date, (byDay.get(d.date) || 0) + d.views);
+      raw += d.rawViews || 0;
+    }
+    const days = [...byDay].sort((a, b) => a[0].localeCompare(b[0]));
+    const step = days.length <= 62 ? 1 : 7;
+    const points = [];
+    for (let i = 0; i < days.length; i += step) points.push({ date: days[i][0], value: days.slice(i, i + step).reduce((a, d) => a + d[1], 0) });
+    return { days: days.length, total: days.reduce((a, d) => a + d[1], 0), raw, points, first: days[0]?.[0] || "", last: days.at(-1)?.[0] || "", names: sites.length === 1 ? sites[0].name : `${sites.length} เว็บ` };
+  }, [sites, startDate, endDate]);
 
   const f = useMemo(() => {
     if (!accounts || !startDate || !endDate) return null;
@@ -67,11 +89,19 @@ export function OverviewReachCards({ startDate, endDate, program, onOpen }: { st
         tone="plain"
         icon={<Globe2 />}
         label="เว็บไซต์"
-        value={<span className="kpi-sample-value">1.42M</span>}
+        value={w?.days ? compact(w.total) : "–"}
         onOpen={() => onOpen("website")}
         openLabel="เปิดหน้าเว็บไซต์"
-        growth={<span className="kpi-sample">ตัวอย่าง · ยังไม่ได้ต่อ GA4</span>}
-        detail="Total views ของเว็บไซต์ · กดเพื่อดูหน้าตัวอย่าง"
+        spark={w && w.points.length > 1 ? <Sparkline points={w.points} color="#2563eb" label="Views เว็บไซต์" format={compact} fromZero={false} /> : undefined}
+        detail={
+          w?.days
+            ? `Views ของ ${w.names} ${shortDay(w.first)} – ${shortDay(w.last)} · ไม่รวมบอท (ยอดดิบ GA4 ${num(w.raw)}) · ไม่แยกตามรายการ`
+            : sites === undefined
+              ? "กำลังโหลด…"
+              : sites === null
+                ? "อ่านข้อมูลเว็บไซต์ไม่ได้"
+                : "ยังไม่มีข้อมูลเว็บไซต์ในช่วงนี้"
+        }
       />
     </section>
   );

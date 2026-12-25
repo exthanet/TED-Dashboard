@@ -66,6 +66,7 @@ import { thumbOf, writeThumbnails } from "../lib/integrations/thumbnailWriter.ts
 import { apiCoversAccount, compareSources, listVideos, loadAccounts, mapTikTokVideo, refreshAccessToken, saveAccount } from "../lib/integrations/tiktokApi.ts";
 import { mergeTvEpisodes, parseTvSheet } from "../lib/integrations/tvSheet.ts";
 import { nameEpisodes } from "../lib/integrations/tvEpisodeNames.ts";
+import { safeMessage, syncWebsites } from "../lib/integrations/websiteStore.ts";
 import { collectAccountStats, collectAudience, metricoolDistribution, metricoolTimeline } from "../lib/integrations/accountStatsCollect.ts";
 import { downloadAnonymousLink, downloadSharedFile, graphCredentials, graphToken, sharedFileModified } from "../lib/integrations/sharepoint.ts";
 import { buildEmail, cleanRecipients, integrationProblems, sendEmail, shouldNotify } from "../lib/integrations/notify.ts";
@@ -675,6 +676,22 @@ try {
     console.error(`audience not collected: ${e.message}`);
   }
   mark("ผู้ติดตาม");
+  // เว็บไซต์: GA4 + Search Console (lib/integrations/websiteStore.ts); a site that fails keeps its old numbers; never fails the run.
+  try {
+    const account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || fs.readFileSync(".secrets/firebase-sync.json", "utf8"));
+    const [ga, gsc] = await Promise.all(["analytics.readonly", "webmasters.readonly"].map((x) => getAccessToken(account, `https://www.googleapis.com/auth/${x}`)));
+    const web = await syncWebsites(fsdb, today, { ga, gsc });
+    if (web.sites) {
+      console.log(`websites: ${web.updated} of ${web.sites}${web.problems.length ? ` · ${web.problems.join(" | ")}` : ""}`);
+      integrations["เว็บไซต์"] = web.problems.length
+        ? { ok: false, detail: `อัปเดต ${web.updated} จาก ${web.sites} เว็บ`, error: web.problems.join(" · ").slice(0, 200) }
+        : { ok: true, detail: `อัปเดต ${web.updated} เว็บ` };
+    }
+  } catch (e) {
+    console.error(`websites not collected: ${safeMessage(e)}`);
+    integrations["เว็บไซต์"] = { ok: false, detail: "ไม่ได้ดึง", error: safeMessage(e) };
+  }
+  mark("เว็บไซต์");
   // Comments for วิเคราะห์คลิป (lib/integrations/commentsCollect.ts); never fails the run.
   try {
     const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
