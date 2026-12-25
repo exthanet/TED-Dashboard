@@ -24,6 +24,7 @@ import { TopLoadingBar } from "@/components/dashboard/sections/TopLoadingBar";
 import { Freeze } from "@/components/dashboard/shared/Freeze";
 import { CollapseControls } from "@/components/dashboard/shared/CollapseControls";
 import { ThemeSwitch } from "@/components/dashboard/shared/ThemeSwitch";
+import { AskClaude } from "@/components/dashboard/sections/AskClaude";
 import { effectivePerms } from "@/lib/auth/permissions";
 import { MobileHeader } from "@/components/dashboard/sections/MobileHeader";
 import { PerformanceSections } from "@/components/dashboard/sections/PerformanceSections";
@@ -221,6 +222,7 @@ export default function Dashboard() {
           }
         />
         <div className="page-tools">
+          <AskClaude filters={filtersShown ? model.filterInputs : null} />
           <ThemeSwitch active={activeTab === "overview"} />
           <CollapseControls />
         </div>
