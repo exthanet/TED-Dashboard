@@ -1,7 +1,7 @@
 "use client";
 // Media Kit under the ผู้ติดตาม board, for the sales team: 12-month totals, who follows /
 // watches each show (YouTube viewers through the CMS, Instagram followers through Metricool),
-// each show's last 90 days, and the top clips with links. Numbers come from masterData and
+// each show's totals this calendar year, and the top clips of the last 90 days with links. Numbers come from masterData and
 // the sync's accountStats / audienceStats, so they match the rest of the dashboard.
 import { useEffect, useMemo, useState } from "react";
 import { Clapperboard, Download, ExternalLink, Eye, Heart, Tv, Users } from "lucide-react";
@@ -45,14 +45,16 @@ export function MediaKit({ accounts, stats, rows, total, views12 }: { accounts: 
     };
   }, [digital12, year]);
 
-  // Each show's last 90 days; followers = the board's accounts of that show.
+  // Each show from 1 January of the latest data's year; followers = the board's accounts of that show.
+  const yearStart = last ? `${last.slice(0, 4)}-01-01` : "";
   const shows = useMemo(() => {
     if (!last) return [];
-    const from = minusDays(last, 89);
     const byProgram = new Map<string, RecordRow[]>();
     for (const r of rows) {
-      if (r.platform === "TV" || r.date < from || r.date > last || NOT_SHOWS.has(r.program)) continue;
-      byProgram.set(r.program, [...(byProgram.get(r.program) || []), r]);
+      if (r.platform === "TV" || r.date < yearStart || r.date > last || NOT_SHOWS.has(r.program)) continue;
+      const list = byProgram.get(r.program);
+      if (list) list.push(r);
+      else byProgram.set(r.program, [r]);
     }
     return [...byProgram]
       .filter(([, l]) => l.length >= 20)
@@ -64,7 +66,7 @@ export function MediaKit({ accounts, stats, rows, total, views12 }: { accounts: 
         return { program, posts: l.length, views, avg: views / l.length, er: views ? eng / views : 0, followers };
       })
       .sort((a, b) => b.views - a.views);
-  }, [rows, last, accounts, stats]);
+  }, [rows, last, yearStart, accounts, stats]);
 
   const top = useMemo(() => {
     if (!last) return [];
@@ -99,7 +101,7 @@ export function MediaKit({ accounts, stats, rows, total, views12 }: { accounts: 
       ["คลิปเกิน 1 ล้านวิว", kpi.million],
       ["ผู้ชม TV", kpi.tv],
       [],
-      ["รายการ (90 วัน)", "ผู้ติดตาม", "โพสต์", "วิว", "วิวเฉลี่ยต่อคลิป", "ER"],
+      [`รายการ (${yearStart} – ${last})`, "ผู้ติดตาม", "โพสต์", "วิว", "วิวเฉลี่ยต่อคลิป", "ER"],
       ...shows.map((s) => [s.program, s.followers, s.posts, s.views, Math.round(s.avg), `${(s.er * 100).toFixed(2)}%`]),
       [],
       ["กลุ่มผู้ชม", "แพลตฟอร์ม", "บัญชี", "ชาย %", "หญิง %", ...AGES.map((x) => `${x} %`), "ช่วงข้อมูล", "ที่มา"],
@@ -197,7 +199,9 @@ export function MediaKit({ accounts, stats, rows, total, views12 }: { accounts: 
         <p className="ranking-empty">ยังไม่มีข้อมูลกลุ่มผู้ชม · sync จะเก็บให้รอบถัดไป</p>
       )}
 
-      <h3>ผลงานแต่ละรายการ · 90 วัน</h3>
+      <h3>
+        ผลงานแต่ละรายการ · ปี {Number(last.slice(0, 4)) + 543} <small>รวม {dateLabel(yearStart)} – {dateLabel(last)} · เฉพาะรายการที่ลงตั้งแต่ 20 โพสต์</small>
+      </h3>
       <div className="media-kit-table">
         <table>
           <thead>
@@ -211,6 +215,11 @@ export function MediaKit({ accounts, stats, rows, total, views12 }: { accounts: 
             </tr>
           </thead>
           <tbody>
+            {!shows.length && (
+              <tr>
+                <td colSpan={6}>ปีนี้ยังไม่มีรายการที่ลงครบ 20 โพสต์</td>
+              </tr>
+            )}
             {shows.map((s) => (
               <tr key={s.program}>
                 <td>{s.program}</td>

@@ -210,7 +210,7 @@ export function FollowersSection({ rows, isAdmin, openSettings }: { rows: Record
   }, [rows]);
 
   const lastPostDay = useMemo(() => rows.filter((r) => r.platform !== "TV").map((r) => r.date).sort().pop() || "", [rows]);
-  // วันเดือนปี: the board (cards and table) follows it; Media Kit below keeps its fixed 12 months / 90 days.
+  // วันเดือนปี: the board (cards and table) follows it; Media Kit below keeps its own fixed periods (12 months, this year, 90 days).
   const anchor = lastPostDay || new Date().toISOString().slice(0, 10);
   const [rangeKey, setRangeKey] = useState("year");
   const [customFrom, setCustomFrom] = useState("");
