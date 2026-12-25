@@ -236,17 +236,16 @@ html[data-theme="light"] .brand-logo.dark { display: none; }
 html[data-theme="light"] .brand-logo.light { display: block; }
 /* Sized so the product name runs the same width as the 118px logo above it (Google Sans). */
 .brand h1 span {
-  font-size: 19.8px;
   line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: 0.2px;
+  font-weight: 500;
+  letter-spacing: 6px;
   white-space: nowrap;
 }
 
-/* "Dashboard" under the logo: in the menu as wide as the 118px logo (Google Sans). */
+/* "Dashboard" under the logo: small, light and widely spaced (Google Sans). */
 .brand-sub {
   white-space: nowrap;
 }
 .brand h1 .brand-sub {
-  font-size: 22.2px;
+  font-size: 13.2px;
 }
