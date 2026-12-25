@@ -67,6 +67,7 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
     label: "รายงาน",
     items: [
       { id: "overview", label: "ภาพรวม", icon: <LayoutDashboard /> },
+      { id: "followers", label: "ผู้ติดตาม", icon: <UsersRound />, tab: "followers" },
       {
         id: "social",
         label: "Social media",
@@ -82,7 +83,6 @@ const GROUPS: { id: string; label: string; items: NavItem[]; adminOnly?: boolean
           { id: "best", label: "Top 10 ประเด็น", icon: <Trophy /> },
           { id: "compare", label: "ผลงานรายเทป", icon: <FileSpreadsheet /> },
           { id: "monthly-report", label: "รายงานรายเดือน", icon: <Presentation />, tab: "monthly", perm: "monthlyReport" },
-          { id: "followers", label: "ผู้ติดตาม", icon: <UsersRound />, tab: "followers" },
           // วิเคราะห์เชิงลึก: analysis pages, each behind its own permission.
           { id: "platform-report", label: "รายงานรวมแพลตฟอร์ม", icon: <Layers />, tab: "platform", heading: "วิเคราะห์เชิงลึก" },
           { id: "growth", label: "การเติบโต", icon: <TrendingUp />, tab: "growth", perm: "advanced" },
